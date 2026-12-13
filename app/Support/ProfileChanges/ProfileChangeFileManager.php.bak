@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Support\ProfileChanges;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
+
+class ProfileChangeFileManager
+{
+    public function storeUploads(
+        Request $request,
+        string $entityType
+    ): array {
+        if (!in_array($entityType, ['atlet', 'pelatih'], true)) {
+            throw new RuntimeException('Jenis profil tidak valid.');
+        }
+
+        $files = [];
+
+        try {
+            if ($request->hasFile('foto')) {
+                $files['foto_path'] = $this->store(
+                    $request->file('foto'),
+                    $entityType
+                );
+            }
+
+            $customFiles = $request->file('custom_data', []);
+
+            foreach ($customFiles as $key => $file) {
+                if (!$file) {
+                    continue;
+                }
+
+                if (!$file->isValid()) {
+                    throw new RuntimeException(
+                        'Dokumen tambahan gagal diunggah.'
+                    );
+                }
+
+                $files['custom_data'][$key] = $this->store(
+                    $file,
+                    $entityType
+                );
+            }
+
+            return $files;
+
+        } catch (Throwable $exception) {
+            $this->deleteFiles($files);
+
+            throw $exception;
+        }
+    }
+
+    private function store(
+        $file,
+        string $entityType
+    ): string {
+        $path = $file->store(
+            'profile-change-requests/'.$entityType,
+            'local'
+        );
+
+        if (!$path) {
+            throw new RuntimeException(
+                'Gagal menyimpan dokumen pengajuan.'
+            );
+        }
+
+        return $path;
+    }
+
+    public function deleteFiles(array $data): void
+    {
+        $paths = [];
+
+        if (!empty($data['foto_path'])) {
+            $paths[] = $data['foto_path'];
+        }
+
+        foreach (($data['custom_data'] ?? []) as $value) {
+            if (
+                is_string($value)
+                && str_starts_with(
+                    $value,
+                    'profile-change-requests/'
+                )
+            ) {
+                $paths[] = $value;
+            }
+        }
+
+        foreach (array_unique($paths) as $path) {
+            Storage::disk('local')->delete($path);
+        }
+    }
+}

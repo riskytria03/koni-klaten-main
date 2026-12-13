@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin/
+Disallow: /staff/
+Disallow: /cabor/
+Disallow: /atlet/
+Disallow: /pelatih/
+Disallow: /login
+Disallow: /logout
+Disallow: /up
