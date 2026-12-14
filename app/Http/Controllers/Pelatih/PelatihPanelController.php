@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Pelatih;
 
 use App\Http\Controllers\Controller;
-use App\Models\Pelatih;
 use App\Models\CustomField;
+use App\Models\Pelatih;
 use App\Support\CustomFields\CustomFieldManager;
+use App\Support\ProfileChanges\ProfileChangeFileManager;
+use App\Support\ProfileChanges\ProfileChangeSubmission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -41,7 +43,7 @@ class PelatihPanelController extends Controller
     {
         $pelatih = $this->profilMilikAkun($request);
 
-        if (!$pelatih) {
+        if (! $pelatih) {
             return redirect()->route('pelatih.profil')
                 ->with('error', 'Profil Pelatih belum terhubung dengan akun Anda.');
         }
@@ -54,12 +56,12 @@ class PelatihPanelController extends Controller
             'customFields' => app(CustomFieldManager::class)->activeFields('pelatih'),
         ]);
     }
-   
+
     public function updateProfil(Request $request): RedirectResponse
     {
         $pelatih = $this->profilMilikAkun($request);
 
-        if (!$pelatih) {
+        if (! $pelatih) {
             return redirect()->route('pelatih.profil')
                 ->with('error', 'Profil Pelatih belum terhubung dengan akun Anda.');
         }
@@ -80,9 +82,9 @@ class PelatihPanelController extends Controller
             'pengalaman_tahun' => ['nullable', 'integer', 'min:0', 'max:60'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], $fieldManager->validationRules(
-                'pelatih',
-                $pelatih->custom_data ?? []
-            )
+            'pelatih',
+            $pelatih->custom_data ?? []
+        )
         ));
 
         $data['custom_data'] = $fieldManager->validatedValues(
@@ -99,11 +101,11 @@ class PelatihPanelController extends Controller
         try {
             $uploads = $fileManager->storeUploads($request, 'pelatih');
 
-            if (!empty($uploads['foto_path'])) {
+            if (! empty($uploads['foto_path'])) {
                 $data['foto_path'] = $uploads['foto_path'];
             }
 
-            if (!empty($uploads['custom_data'])) {
+            if (! empty($uploads['custom_data'])) {
                 $data['custom_data'] = array_merge(
                     $data['custom_data'],
                     $uploads['custom_data']
@@ -117,7 +119,7 @@ class PelatihPanelController extends Controller
                 $data
             );
         } catch (\Throwable $exception) {
-            if (!empty($uploads)) {
+            if (! empty($uploads)) {
                 $fileManager->deleteFiles($uploads);
             }
 

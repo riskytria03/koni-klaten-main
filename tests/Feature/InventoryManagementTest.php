@@ -8,6 +8,8 @@ use App\Models\InventoryItem;
 use App\Models\InventoryLoan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -66,6 +68,13 @@ class InventoryManagementTest extends TestCase
         ], $overrides));
     }
 
+    private function fakePng(string $filename): UploadedFile
+    {
+        $content = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', true);
+
+        return UploadedFile::fake()->createWithContent($filename, $content);
+    }
+
     public function test_admin_koni_can_create_central_inventory_and_system_generates_code(): void
     {
         $admin = $this->user('admin_koni');
@@ -80,6 +89,7 @@ class InventoryManagementTest extends TestCase
                 'satuan' => 'unit',
                 'kondisi' => 'baik',
                 'lokasi' => 'Gudang KONI',
+                'tanggal_masuk' => now()->toDateString(),
                 'status' => 'aktif',
             ])
             ->assertRedirect();
@@ -88,6 +98,125 @@ class InventoryManagementTest extends TestCase
         $this->assertNull($created->cabang_olahraga_id);
         $this->assertStringStartsWith('INV-KONI-', $created->kode_barang);
         $this->assertSame($admin->id, $created->created_by);
+    }
+
+    public function test_inventory_photo_entry_date_and_condition_are_saved(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->user('admin_koni');
+        $category = $this->category();
+
+        $this->actingAs($admin)
+            ->post(route('admin.inventaris.store'), [
+                'scope' => 'koni',
+                'inventory_category_id' => $category->id,
+                'nama_barang' => 'Bola Baru',
+                'jumlah' => 3,
+                'satuan' => 'buah',
+                'kondisi' => 'baru',
+                'lokasi' => 'Gudang KONI',
+                'tanggal_masuk' => '2026-03-16',
+                'status' => 'aktif',
+                'foto' => $this->fakePng('bola.png'),
+            ])
+            ->assertRedirect();
+
+        $item = InventoryItem::query()->where('nama_barang', 'Bola Baru')->firstOrFail();
+
+        $this->assertDatabaseHas('inventory_items', [
+            'id' => $item->id,
+            'kondisi' => 'baru',
+        ]);
+        $this->assertSame('2026-03-16', $item->tanggal_masuk->format('Y-m-d'));
+        Storage::disk('local')->assertExists($item->foto_path);
+
+        $this->actingAs($admin)
+            ->get(route('admin.inventaris.foto', $item))
+            ->assertOk()
+            ->assertHeader('content-type', 'image/png');
+    }
+
+    public function test_inventory_photo_must_be_an_image(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->user('admin_koni');
+        $category = $this->category();
+
+        $this->actingAs($admin)
+            ->from(route('admin.inventaris.create'))
+            ->post(route('admin.inventaris.store'), [
+                'scope' => 'koni',
+                'inventory_category_id' => $category->id,
+                'nama_barang' => 'Dokumen Bukan Foto',
+                'jumlah' => 1,
+                'satuan' => 'unit',
+                'kondisi' => 'baru',
+                'lokasi' => 'Gudang KONI',
+                'tanggal_masuk' => '2026-03-16',
+                'status' => 'aktif',
+                'foto' => UploadedFile::fake()->create('dokumen.pdf', 20, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors('foto');
+
+        $this->assertDatabaseMissing('inventory_items', ['nama_barang' => 'Dokumen Bukan Foto']);
+        Storage::disk('local')->assertDirectoryEmpty('inventaris/foto');
+    }
+
+    public function test_inventory_entry_date_is_required(): void
+    {
+        $admin = $this->user('admin_koni');
+        $category = $this->category();
+
+        $this->actingAs($admin)
+            ->from(route('admin.inventaris.create'))
+            ->post(route('admin.inventaris.store'), [
+                'scope' => 'koni',
+                'inventory_category_id' => $category->id,
+                'nama_barang' => 'Bola Tanpa Tanggal',
+                'jumlah' => 1,
+                'satuan' => 'buah',
+                'kondisi' => 'baru',
+                'lokasi' => 'Gudang KONI',
+                'status' => 'aktif',
+            ])
+            ->assertSessionHasErrors('tanggal_masuk');
+
+        $this->assertDatabaseMissing('inventory_items', ['nama_barang' => 'Bola Tanpa Tanggal']);
+    }
+
+    public function test_replacing_inventory_photo_updates_date_and_removes_old_file(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->user('admin_koni');
+        $oldPhotoPath = $this->fakePng('lama.png')->store('inventaris/foto', 'local');
+        $item = $this->item($this->category(), null, [
+            'foto_path' => $oldPhotoPath,
+            'tanggal_masuk' => '2026-01-10',
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.inventaris.update', $item), [
+                'inventory_category_id' => $item->inventory_category_id,
+                'nama_barang' => $item->nama_barang,
+                'jumlah' => $item->jumlah,
+                'satuan' => $item->satuan,
+                'kondisi' => 'perlu_perbaikan',
+                'lokasi' => $item->lokasi,
+                'tanggal_masuk' => '2026-03-17',
+                'status' => 'aktif',
+                'foto_kamera' => $this->fakePng('baru.png'),
+            ])
+            ->assertRedirect(route('admin.inventaris.show', $item));
+
+        $item->refresh();
+        $this->assertSame('2026-03-17', $item->tanggal_masuk->format('Y-m-d'));
+        $this->assertSame('perlu_perbaikan', $item->kondisi);
+        $this->assertNotSame($oldPhotoPath, $item->foto_path);
+        Storage::disk('local')->assertMissing($oldPhotoPath);
+        Storage::disk('local')->assertExists($item->foto_path);
     }
 
     public function test_admin_koni_can_create_inventory_for_a_selected_active_branch(): void
@@ -106,6 +235,7 @@ class InventoryManagementTest extends TestCase
                 'satuan' => 'unit',
                 'kondisi' => 'baik',
                 'lokasi' => 'Gudang Panahan',
+                'tanggal_masuk' => now()->toDateString(),
                 'status' => 'aktif',
             ])
             ->assertRedirect();
@@ -164,6 +294,7 @@ class InventoryManagementTest extends TestCase
                 'satuan' => 'unit',
                 'kondisi' => 'baik',
                 'lokasi' => 'Gudang Anggar',
+                'tanggal_masuk' => now()->toDateString(),
                 'status' => 'aktif',
             ])
             ->assertRedirect();

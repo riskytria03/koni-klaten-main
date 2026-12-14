@@ -49,6 +49,7 @@ class CustomMasterDataTest extends TestCase
         $this->actingAs($admin)->post(route('admin.atlet.store'), [
             'cabang_olahraga_id' => $cabor->id,
             'nama_lengkap' => 'Atlet Dinamis',
+            'nik' => '3301000000000001',
             'jenis_kelamin' => 'L',
             'email' => 'atlet-dinamis@example.test',
             'status' => 'aktif',

@@ -283,6 +283,7 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
         $this->actingAs($this->adminKoni())->post(route('admin.atlet.store'), [
             'cabang_olahraga_id' => $cabor->id,
             'nama_lengkap' => 'Atlet Otomatis',
+            'nik' => '3301000000000002',
             'jenis_kelamin' => 'L',
             'email' => 'atlet.otomatis@example.test',
             'status' => 'aktif',

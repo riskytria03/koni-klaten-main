@@ -7,6 +7,7 @@ use App\Models\InventoryItem;
 use App\Support\Inventory\InventoryAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -70,7 +71,7 @@ class InventoryReportController extends Controller
             fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, [
                 'Kode Barang', 'Nama Barang', 'Kategori', 'Pemilik', 'Jumlah', 'Satuan',
-                'Kondisi', 'Lokasi', 'Tanggal Perolehan', 'Harga Perolehan', 'Status',
+                'Kondisi', 'Lokasi', 'Tanggal Perolehan', 'Tanggal Masuk', 'Harga Perolehan', 'Status',
             ]);
 
             foreach ($items as $item) {
@@ -84,6 +85,7 @@ class InventoryReportController extends Controller
                     $this->safeCsv(InventoryItem::CONDITIONS[$item->kondisi] ?? $item->kondisi),
                     $this->safeCsv($item->lokasi),
                     $item->tanggal_perolehan?->format('Y-m-d'),
+                    $item->tanggal_masuk?->format('Y-m-d'),
                     $item->harga_perolehan,
                     $this->safeCsv($item->status),
                 ]);
@@ -99,7 +101,7 @@ class InventoryReportController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'kondisi' => ['nullable', 'string', 'in:baik,rusak_ringan,rusak_berat,tidak_layak'],
+            'kondisi' => ['nullable', Rule::in(array_keys(InventoryItem::CONDITIONS))],
             'cabor_id' => ['nullable', 'integer', 'exists:cabang_olahraga,id'],
             'category_id' => ['nullable', 'integer', 'exists:inventory_categories,id'],
         ]);

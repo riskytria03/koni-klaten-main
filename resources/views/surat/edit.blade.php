@@ -1,4 +1,4 @@
-@extends('layouts.cabor')
+@extends($layout)
 @section('title', 'Edit Surat')
 @section('heading', 'Perbaiki Surat')
 @section('content')
@@ -7,7 +7,7 @@
         <h2 class="text-xl font-black">Perbarui Dokumen Surat</h2>
         <p class="mt-2 text-sm text-gray-500">Setelah disimpan, surat kembali menjadi draft. Ajukan ulang agar diperiksa Staff KONI.</p>
     </div>
-    <form method="POST" action="{{ route('cabor.surat.update', $surat) }}" enctype="multipart/form-data">
+    <form method="POST" action="{{ route($routeBase.'.update', $surat) }}" enctype="multipart/form-data">
         @method('PUT')
         @include('surat._form')
     </form>

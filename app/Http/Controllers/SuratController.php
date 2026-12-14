@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ProfilKoni;
 use App\Models\Surat;
 use App\Models\SuratActivity;
 use App\Models\SuratMessage;
+use App\Support\Letters\LetterContentSanitizer;
 use App\Support\WorkflowNotifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -66,34 +68,51 @@ class SuratController extends Controller
 
     public function create(Request $request): View
     {
-        abort_unless($this->routePrefix($request) === 'cabor', 403);
+        $prefix = $this->routePrefix($request);
+        abort_unless($request->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor']), 403);
+        abort_unless($prefix !== 'cabor' || $request->user()->cabangOlahraga, 403, 'Akun Admin Cabor belum terhubung dengan cabang olahraga.');
 
-        return view('surat.create', $this->viewData($request) + ['surat' => new Surat()]);
+        return view('surat.create', $this->viewData($request) + [
+            'surat' => new Surat,
+            'replyTo' => null,
+            'letterhead' => $this->letterheadSnapshot(),
+            'safeBodyHtml' => $this->safeEditorContent($request),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($this->routePrefix($request) === 'cabor', 403);
-
-        $cabor = $request->user()->cabangOlahraga;
-        abort_unless($cabor, 403, 'Akun Admin Cabor belum terhubung dengan cabang olahraga.');
-
-        $validated = $request->validate($this->rules(true));
+        $this->authorizeLetterCreation($request);
+        $validated = $request->validate($this->rules());
         $file = $request->file('file');
-        $path = $file->store('surat/original', 'local');
+        $bodyHtml = app(LetterContentSanitizer::class)->sanitize($validated['body_html'] ?? '');
+        if (! $this->hasLetterContent($bodyHtml) && ! $file) {
+            return back()->withErrors(['body_html' => 'Isi surat wajib diisi jika tidak melampirkan dokumen.'])->withInput();
+        }
+        if ($this->hasLetterContent($bodyHtml) && empty($validated['penerima_nama'])) {
+            return back()->withErrors(['penerima_nama' => 'Nama penerima wajib diisi untuk surat yang dibuat di editor.'])->withInput();
+        }
+
+        $path = $file?->store('surat/original', 'local');
 
         try {
-            $surat = DB::transaction(function () use ($request, $validated, $file, $path, $cabor): Surat {
+            $surat = DB::transaction(function () use ($request, $validated, $file, $path, $bodyHtml): Surat {
                 $surat = Surat::create([
-                    'cabang_olahraga_id' => $cabor->id,
+                    'cabang_olahraga_id' => $request->user()->cabang_olahraga_id,
                     'created_by' => $request->user()->id,
                     'perihal' => $validated['perihal'],
                     'jenis_surat' => $validated['jenis_surat'],
                     'nomor_surat' => $validated['nomor_surat'] ?? null,
                     'tanggal_surat' => $validated['tanggal_surat'],
                     'ringkasan' => $validated['ringkasan'] ?? null,
+                    'body_html' => $bodyHtml ?: null,
+                    'penerima_nama' => $validated['penerima_nama'] ?? null,
+                    'penerima_alamat' => $validated['penerima_alamat'] ?? null,
+                    'unit_name' => $validated['unit_name'] ?? null,
+                    'unit_address' => $validated['unit_address'] ?? null,
+                    'kop_snapshot' => $this->letterheadSnapshot(),
                     'file_path' => $path,
-                    'file_original_name' => $file->getClientOriginalName(),
+                    'file_original_name' => $file?->getClientOriginalName(),
                     'status' => Surat::STATUS_DRAFT,
                 ]);
 
@@ -102,11 +121,103 @@ class SuratController extends Controller
                 return $surat;
             });
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
             throw $exception;
         }
 
-        return redirect()->route('cabor.surat.show', $surat)->with('success', 'Surat berhasil disimpan sebagai draft. Periksa kembali lalu ajukan ke Staff KONI.');
+        if ($request->boolean('submit')) {
+            $this->submitDraftLetter($surat, $request);
+
+            return redirect()->route($this->viewData($request)['routeBase'].'.show', $surat)
+                ->with('success', 'Surat berhasil diajukan ke Staff KONI untuk diperiksa.');
+        }
+
+        return redirect()->route($this->viewData($request)['routeBase'].'.show', $surat)
+            ->with('success', 'Surat berhasil disimpan sebagai draft.');
+    }
+
+    public function createReply(Request $request, Surat $surat): View
+    {
+        $this->authorizeLetterCreation($request);
+        $surat = $this->findScopedSurat($request, $surat);
+        abort_unless($surat->jenis_surat !== 'balasan', 422, 'Surat balasan tidak dapat dijadikan surat asal.');
+        abort_unless($surat->status !== Surat::STATUS_DRAFT, 422, 'Surat draft belum dapat dibalas.');
+
+        return view('surat.create', $this->viewData($request) + [
+            'surat' => new Surat([
+                'jenis_surat' => 'balasan',
+                'perihal' => 'Balasan: '.$surat->perihal,
+                'penerima_nama' => $surat->creator?->name,
+            ]),
+            'replyTo' => $surat,
+            'letterhead' => $this->letterheadSnapshot(),
+            'safeBodyHtml' => $this->safeEditorContent($request),
+        ]);
+    }
+
+    public function storeReply(Request $request, Surat $surat): RedirectResponse
+    {
+        $this->authorizeLetterCreation($request);
+        $surat = $this->findScopedSurat($request, $surat);
+        abort_unless($surat->jenis_surat !== 'balasan', 422, 'Surat balasan tidak dapat dijadikan surat asal.');
+        abort_unless($surat->status !== Surat::STATUS_DRAFT, 422, 'Surat draft belum dapat dibalas.');
+
+        $request->merge(['jenis_surat' => 'balasan']);
+        $validated = $request->validate($this->rules(true));
+        $file = $request->file('file');
+        $bodyHtml = app(LetterContentSanitizer::class)->sanitize($validated['body_html'] ?? '');
+        if (! $this->hasLetterContent($bodyHtml) && ! $file) {
+            return back()->withErrors(['body_html' => 'Isi surat wajib diisi jika tidak melampirkan dokumen.'])->withInput();
+        }
+        if ($this->hasLetterContent($bodyHtml) && empty($validated['penerima_nama'])) {
+            return back()->withErrors(['penerima_nama' => 'Nama penerima wajib diisi untuk surat yang dibuat di editor.'])->withInput();
+        }
+
+        $path = $file?->store('surat/original', 'local');
+
+        try {
+            $reply = DB::transaction(function () use ($request, $validated, $file, $path, $bodyHtml, $surat): Surat {
+                $reply = Surat::create([
+                    'cabang_olahraga_id' => $surat->cabang_olahraga_id,
+                    'created_by' => $request->user()->id,
+                    'perihal' => $validated['perihal'],
+                    'jenis_surat' => 'balasan',
+                    'nomor_surat' => $validated['nomor_surat'] ?? null,
+                    'tanggal_surat' => $validated['tanggal_surat'],
+                    'ringkasan' => $validated['ringkasan'] ?? null,
+                    'body_html' => $bodyHtml ?: null,
+                    'penerima_nama' => $validated['penerima_nama'] ?? null,
+                    'penerima_alamat' => $validated['penerima_alamat'] ?? null,
+                    'unit_name' => $validated['unit_name'] ?? null,
+                    'unit_address' => $validated['unit_address'] ?? null,
+                    'kop_snapshot' => $this->letterheadSnapshot(),
+                    'reply_to_surat_id' => $surat->id,
+                    'file_path' => $path,
+                    'file_original_name' => $file?->getClientOriginalName(),
+                    'status' => Surat::STATUS_DRAFT,
+                ]);
+
+                $this->recordActivity($reply, $request, 'surat_balasan_dibuat', null, Surat::STATUS_DRAFT, 'Surat balasan dibuat dari surat #'.$surat->id.'.');
+
+                return $reply;
+            });
+        } catch (Throwable $exception) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $exception;
+        }
+
+        if ($request->boolean('submit')) {
+            $this->submitDraftLetter($reply, $request);
+        }
+
+        return redirect()->route($this->viewData($request)['routeBase'].'.show', $reply)
+            ->with('success', $request->boolean('submit')
+                ? 'Surat balasan berhasil diajukan ke Staff KONI.'
+                : 'Surat balasan berhasil disimpan sebagai draft.');
     }
 
     public function show(Request $request, Surat $surat): View
@@ -121,25 +232,58 @@ class SuratController extends Controller
             $activities = $activities->reject(fn (SuratActivity $activity) => $activity->action === 'keputusan_admin');
         }
 
-        return view('surat.show', $this->viewData($request) + compact('surat', 'activities', 'prefix'));
+        $safeBodyHtml = app(LetterContentSanitizer::class)->sanitize($surat->body_html ?? '');
+        $relatedReplies = $surat->replies()
+            ->where(function (Builder $query) use ($request): void {
+                $query->where('created_by', $request->user()->id)
+                    ->orWhere('status', '!=', Surat::STATUS_DRAFT);
+            })
+            ->latest()
+            ->get();
+
+        return view('surat.show', $this->viewData($request) + compact('surat', 'activities', 'prefix', 'safeBodyHtml', 'relatedReplies'));
+    }
+
+    public function print(Request $request, Surat $surat): View
+    {
+        $surat = $this->findScopedSurat($request, $surat);
+        abort_unless($surat->body_html, 404, 'Surat ini tidak memiliki isi dari editor website.');
+
+        return view('surat.cetak', [
+            'surat' => $surat,
+            'letterhead' => $surat->kop_snapshot ?: $this->letterheadSnapshot(),
+            'safeBodyHtml' => app(LetterContentSanitizer::class)->sanitize($surat->body_html),
+        ]);
     }
 
     public function edit(Request $request, Surat $surat): View
     {
-        abort_unless($this->routePrefix($request) === 'cabor', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by === (int) $request->user()->id, 403);
         abort_unless(in_array($surat->status, [Surat::STATUS_DRAFT, Surat::STATUS_REVISI], true), 403);
 
-        return view('surat.edit', $this->viewData($request) + compact('surat'));
+        return view('surat.edit', $this->viewData($request) + [
+            'surat' => $surat,
+            'replyTo' => $surat->replyTo,
+            'letterhead' => $surat->kop_snapshot ?: $this->letterheadSnapshot(),
+            'safeBodyHtml' => $this->safeEditorContent($request, $surat),
+        ]);
     }
 
     public function update(Request $request, Surat $surat): RedirectResponse
     {
-        abort_unless($this->routePrefix($request) === 'cabor', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by === (int) $request->user()->id, 403);
         abort_unless(in_array($surat->status, [Surat::STATUS_DRAFT, Surat::STATUS_REVISI], true), 403);
 
-        $validated = $request->validate($this->rules(false));
+        $validated = $request->validate($this->rules($surat->reply_to_surat_id !== null));
+        $bodyHtml = app(LetterContentSanitizer::class)->sanitize($validated['body_html'] ?? '');
+        if (! $this->hasLetterContent($bodyHtml) && ! $request->hasFile('file') && ! $surat->file_path) {
+            return back()->withErrors(['body_html' => 'Isi surat wajib diisi jika tidak melampirkan dokumen.'])->withInput();
+        }
+        if ($this->hasLetterContent($bodyHtml) && empty($validated['penerima_nama'])) {
+            return back()->withErrors(['penerima_nama' => 'Nama penerima wajib diisi untuk surat yang dibuat di editor.'])->withInput();
+        }
         $from = $surat->status;
         $oldPath = $surat->file_path;
         $path = $oldPath;
@@ -154,13 +298,18 @@ class SuratController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($surat, $request, $validated, $from, $path, $originalName): void {
+            DB::transaction(function () use ($surat, $request, $validated, $from, $path, $originalName, $bodyHtml): void {
                 $surat->update([
                     'perihal' => $validated['perihal'],
                     'jenis_surat' => $validated['jenis_surat'],
                     'nomor_surat' => $validated['nomor_surat'] ?? null,
                     'tanggal_surat' => $validated['tanggal_surat'],
                     'ringkasan' => $validated['ringkasan'] ?? null,
+                    'body_html' => $bodyHtml ?: null,
+                    'penerima_nama' => $validated['penerima_nama'] ?? null,
+                    'penerima_alamat' => $validated['penerima_alamat'] ?? null,
+                    'unit_name' => $validated['unit_name'] ?? null,
+                    'unit_address' => $validated['unit_address'] ?? null,
                     'file_path' => $path,
                     'file_original_name' => $originalName,
                     'status' => Surat::STATUS_DRAFT,
@@ -185,8 +334,8 @@ class SuratController extends Controller
 
     public function destroy(Request $request, Surat $surat): RedirectResponse
     {
-        abort_unless($this->routePrefix($request) === 'cabor', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by === (int) $request->user()->id, 403);
         abort_unless(in_array($surat->status, [Surat::STATUS_DRAFT, Surat::STATUS_REVISI], true), 403);
 
         $paths = array_filter([
@@ -198,41 +347,26 @@ class SuratController extends Controller
         DB::transaction(fn () => $surat->delete());
         Storage::disk('local')->delete($paths);
 
-        return redirect()->route('cabor.surat.index')->with('success', 'Surat berhasil dihapus.');
+        return redirect()->route($this->viewData($request)['routeBase'].'.index')->with('success', 'Surat berhasil dihapus.');
     }
 
     public function submit(Request $request, Surat $surat): RedirectResponse
     {
-        abort_unless($this->routePrefix($request) === 'cabor', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by === (int) $request->user()->id, 403);
         abort_unless(in_array($surat->status, [Surat::STATUS_DRAFT, Surat::STATUS_REVISI], true), 422);
 
-        $from = $surat->status;
-        DB::transaction(function () use ($surat, $request, $from): void {
-            $surat->update([
-                'status' => Surat::STATUS_DIAJUKAN,
-                'diajukan_at' => now(),
-                'catatan_staff' => null,
-            ]);
-            $this->recordActivity($surat, $request, 'surat_diajukan', $from, Surat::STATUS_DIAJUKAN, 'Surat diajukan kepada Staff KONI.');
-        });
+        $this->submitDraftLetter($surat, $request);
 
-        $surat->loadMissing('cabangOlahraga');
-        WorkflowNotifier::toRole(
-            'staff_koni',
-            'Surat baru menunggu pemeriksaan',
-            'Cabang '.($surat->cabangOlahraga?->nama ?? 'olahraga').' mengajukan surat "'.$surat->perihal.'".',
-            route('staff.surat.show', $surat, false),
-            'persuratan',
-        );
-
-        return redirect()->route('cabor.surat.show', $surat)->with('success', 'Surat berhasil dikirim ke antrean Staff KONI.');
+        return redirect()->route($this->viewData($request)['routeBase'].'.show', $surat)
+            ->with('success', 'Surat berhasil dikirim ke antrean Staff KONI.');
     }
 
     public function requestRevision(Request $request, Surat $surat): RedirectResponse
     {
         abort_unless($this->routePrefix($request) === 'staff', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by !== (int) $request->user()->id, 403, 'Pembuat surat tidak dapat memeriksa suratnya sendiri.');
         abort_unless(in_array($surat->status, [Surat::STATUS_DIAJUKAN, Surat::STATUS_PERLU_REVISI_STAFF], true), 422);
 
         $validated = $request->validate(['catatan_staff' => ['required', 'string', 'max:3000']]);
@@ -272,21 +406,22 @@ class SuratController extends Controller
             Storage::disk('local')->delete($oldAdminResponsePath);
         }
 
-        WorkflowNotifier::toCaborAdmins(
-            (int) $surat->cabang_olahraga_id,
+        $this->notifyLetterCreator(
+            $surat,
             'Disposisi revisi dari Staff KONI',
             'Surat "'.$surat->perihal.'" perlu diperbaiki. Catatan Staff: '.$validated['catatan_staff'],
-            route('cabor.surat.show', $surat, false),
+            $request->user()->id,
             'persuratan',
         );
 
-        return redirect()->route('staff.surat.show', $surat)->with('success', 'Permintaan revisi berhasil dikirim kepada Admin Cabor.');
+        return redirect()->route('staff.surat.show', $surat)->with('success', 'Permintaan revisi berhasil dikirim kepada pembuat surat.');
     }
 
     public function forward(Request $request, Surat $surat): RedirectResponse
     {
         abort_unless($this->routePrefix($request) === 'staff', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by !== (int) $request->user()->id, 403, 'Pembuat surat tidak dapat memeriksa suratnya sendiri.');
 
         // Surat yang merupakan keputusan revisi Admin harus dikembalikan ke Admin Cabor,
         // bukan boleh diteruskan kembali kepada pimpinan KONI tanpa perbaikan.
@@ -365,6 +500,7 @@ class SuratController extends Controller
         abort_unless($request->user()->hasAnyRole(['ketua_koni', 'sekretaris_koni']), 403, 'Hanya Ketua dan Sekretaris KONI yang dapat memberikan keputusan surat.');
 
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by !== (int) $request->user()->id, 403, 'Pembuat surat tidak dapat memutuskan suratnya sendiri.');
         abort_unless($surat->status === Surat::STATUS_DITERUSKAN, 422);
 
         $validated = $request->validate([
@@ -469,8 +605,8 @@ class SuratController extends Controller
         }
 
         $message = $validated['keputusan_admin'] === 'revisi'
-            ? 'Keputusan revisi disimpan. Staff KONI perlu meneruskan catatan kepada Admin Cabor.'
-            : 'Keputusan '.$decisionRoleLabel.' tersimpan. Staff KONI perlu menyampaikan hasil kepada Admin Cabor.';
+            ? 'Keputusan revisi disimpan. Staff KONI perlu meneruskan catatan kepada pembuat surat.'
+            : 'Keputusan '.$decisionRoleLabel.' tersimpan. Staff KONI perlu menyampaikan hasil kepada pembuat surat.';
         $detailRoute = $prefix === 'sekretaris' ? 'sekretaris.surat.show' : 'admin.persuratan.show';
 
         return redirect()->route($detailRoute, $surat)->with('success', $message);
@@ -480,6 +616,7 @@ class SuratController extends Controller
     {
         abort_unless($this->routePrefix($request) === 'staff', 403);
         $surat = $this->findScopedSurat($request, $surat);
+        abort_unless((int) $surat->created_by !== (int) $request->user()->id, 403, 'Pembuat surat tidak dapat menyampaikan keputusan atas suratnya sendiri.');
         abort_unless(
             $surat->status === Surat::STATUS_MENUNGGU_PENYAMPAIAN
                 && in_array($surat->keputusan_admin, ['diterima', 'ditolak'], true),
@@ -535,15 +672,15 @@ class SuratController extends Controller
             throw $exception;
         }
 
-        WorkflowNotifier::toCaborAdmins(
-            (int) $surat->cabang_olahraga_id,
+        $this->notifyLetterCreator(
+            $surat,
             'Disposisi surat dari Staff KONI',
             'Hasil keputusan untuk surat "'.$surat->perihal.'" sudah disampaikan. Buka detail surat untuk membaca disposisi dan memberikan balasan.',
-            route('cabor.surat.show', $surat, false),
+            $request->user()->id,
             'persuratan',
         );
 
-        return redirect()->route('staff.surat.show', $surat)->with('success', 'Hasil keputusan dan disposisi berhasil disampaikan kepada seluruh Admin Cabor terkait.');
+        return redirect()->route('staff.surat.show', $surat)->with('success', 'Hasil keputusan dan disposisi berhasil disampaikan kepada pembuat surat.');
     }
 
     public function sendDisposition(Request $request, Surat $surat): RedirectResponse
@@ -595,15 +732,15 @@ class SuratController extends Controller
             throw $exception;
         }
 
-        WorkflowNotifier::toCaborAdmins(
-            (int) $surat->cabang_olahraga_id,
+        $this->notifyLetterCreator(
+            $surat,
             'Pesan baru dari Staff KONI',
             'Staff KONI mengirim pesan untuk surat "'.$surat->perihal.'".',
-            route('cabor.surat.show', $surat, false),
+            $request->user()->id,
             'persuratan',
         );
 
-        return redirect()->route('staff.surat.show', $surat)->with('success', 'Pesan disposisi berhasil dikirim kepada Admin Cabor.');
+        return redirect()->route('staff.surat.show', $surat)->with('success', 'Pesan disposisi berhasil dikirim kepada pembuat surat.');
     }
 
     public function reply(Request $request, Surat $surat): RedirectResponse
@@ -743,15 +880,25 @@ class SuratController extends Controller
         return Storage::disk('local')->download($file[0], $file[1] ?: basename($file[0]));
     }
 
-    private function rules(bool $fileRequired): array
+    private function rules(bool $allowBalasan = false): array
     {
+        $jenisSurat = array_keys(Surat::jenisSuratLabels());
+        if (! $allowBalasan) {
+            $jenisSurat = array_diff($jenisSurat, ['balasan']);
+        }
+
         return [
             'perihal' => ['required', 'string', 'max:200'],
-            'jenis_surat' => ['required', 'in:permohonan,izin,rekomendasi,pemberitahuan,lainnya'],
+            'jenis_surat' => ['required', 'in:'.implode(',', $jenisSurat)],
             'nomor_surat' => ['nullable', 'string', 'max:100'],
             'tanggal_surat' => ['required', 'date'],
             'ringkasan' => ['nullable', 'string', 'max:5000'],
-            'file' => [$fileRequired ? 'required' : 'nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
+            'body_html' => ['nullable', 'string', 'max:60000'],
+            'penerima_nama' => ['nullable', 'string', 'max:180'],
+            'penerima_alamat' => ['nullable', 'string', 'max:3000'],
+            'unit_name' => ['nullable', 'string', 'max:180'],
+            'unit_address' => ['nullable', 'string', 'max:1000'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
         ];
     }
 
@@ -764,17 +911,20 @@ class SuratController extends Controller
             $query->where('cabang_olahraga_id', $request->user()->cabang_olahraga_id)
                 ->where('status', '!=', Surat::STATUS_PERLU_REVISI_STAFF);
         } elseif ($prefix === 'staff') {
-            // Staff hanya menerima surat yang sudah diajukan, bukan draft internal Admin Cabor.
-            $query->where('status', '!=', Surat::STATUS_DRAFT);
+            $query->where(function (Builder $nested) use ($request): void {
+                $nested->where('status', '!=', Surat::STATUS_DRAFT)
+                    ->orWhere('created_by', $request->user()->id);
+            });
         } else {
-            // Admin, Ketua, dan Sekretaris hanya menerima surat yang sudah diteruskan Staff dan memantau tindak lanjutnya.
-            $query->whereIn('status', [
-                Surat::STATUS_DITERUSKAN,
-                Surat::STATUS_PERLU_REVISI_STAFF,
-                Surat::STATUS_MENUNGGU_PENYAMPAIAN,
-                Surat::STATUS_DITERIMA,
-                Surat::STATUS_DITOLAK,
-            ]);
+            $query->where(function (Builder $nested) use ($request): void {
+                $nested->whereIn('status', [
+                    Surat::STATUS_DITERUSKAN,
+                    Surat::STATUS_PERLU_REVISI_STAFF,
+                    Surat::STATUS_MENUNGGU_PENYAMPAIAN,
+                    Surat::STATUS_DITERIMA,
+                    Surat::STATUS_DITOLAK,
+                ])->orWhere('created_by', $request->user()->id);
+            });
         }
 
         return $query;
@@ -800,6 +950,112 @@ class SuratController extends Controller
             'routeBase' => $prefix === 'admin' ? 'admin.persuratan' : $prefix.'.surat',
             'cabor' => $prefix === 'cabor' ? $request->user()->cabangOlahraga : null,
         ];
+    }
+
+    private function authorizeLetterCreation(Request $request): void
+    {
+        $prefix = $this->routePrefix($request);
+        abort_unless($request->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor']), 403);
+        abort_unless($prefix !== 'cabor' || $request->user()->cabangOlahraga, 403, 'Akun Admin Cabor belum terhubung dengan cabang olahraga.');
+    }
+
+    /**
+     * @return array{nama_organisasi: string, nama_singkat: string, alamat: ?string, logo_path: ?string}
+     */
+    private function letterheadSnapshot(): array
+    {
+        $profil = ProfilKoni::current();
+
+        return [
+            'nama_organisasi' => $profil->nama_organisasi,
+            'nama_singkat' => $profil->nama_singkat,
+            'alamat' => $profil->alamat,
+            'logo_path' => $profil->logo_path,
+        ];
+    }
+
+    private function safeEditorContent(Request $request, ?Surat $surat = null): string
+    {
+        $content = $request->old('body_html', $surat?->body_html ?? '');
+
+        return app(LetterContentSanitizer::class)->sanitize(is_string($content) ? $content : '');
+    }
+
+    private function hasLetterContent(string $html): bool
+    {
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(str_replace("\u{00A0}", ' ', $text)) !== '';
+    }
+
+    private function notifyLetterCreator(
+        Surat $surat,
+        string $title,
+        string $message,
+        int $exceptUserId,
+        string $category,
+    ): void {
+        $surat->loadMissing('creator');
+        $creator = $surat->creator;
+
+        if ($creator?->hasRole('admin_cabor') && $surat->cabang_olahraga_id) {
+            WorkflowNotifier::toRole(
+                'admin_cabor',
+                $title,
+                $message,
+                route('cabor.surat.show', $surat, false),
+                $category,
+                $surat->cabang_olahraga_id,
+                $exceptUserId,
+            );
+
+            return;
+        }
+
+        if (! $creator) {
+            return;
+        }
+
+        $detailRoute = match (true) {
+            $creator->hasAnyRole(['admin_koni', 'ketua_koni']) => 'admin.persuratan.show',
+            $creator->hasRole('sekretaris_koni') => 'sekretaris.surat.show',
+            $creator->hasRole('staff_koni') => 'staff.surat.show',
+            default => 'cabor.surat.show',
+        };
+
+        WorkflowNotifier::toUser(
+            $creator,
+            $title,
+            $message,
+            route($detailRoute, $surat, false),
+            $category,
+            $exceptUserId,
+        );
+    }
+
+    private function submitDraftLetter(Surat $surat, Request $request): void
+    {
+        $from = $surat->status;
+        DB::transaction(function () use ($surat, $request, $from): void {
+            $surat->update([
+                'status' => Surat::STATUS_DIAJUKAN,
+                'diajukan_at' => now(),
+                'catatan_staff' => null,
+            ]);
+            $this->recordActivity($surat, $request, 'surat_diajukan', $from, Surat::STATUS_DIAJUKAN, 'Surat diajukan kepada Staff KONI.');
+        });
+
+        $surat->loadMissing('cabangOlahraga');
+        WorkflowNotifier::toRole(
+            'staff_koni',
+            'Surat baru menunggu pemeriksaan',
+            ($surat->cabangOlahraga?->nama ? 'Cabang '.$surat->cabangOlahraga->nama : 'Pengguna KONI')
+                .' mengajukan surat "'.$surat->perihal.'".',
+            route('staff.surat.show', $surat, false),
+            'persuratan',
+            null,
+            $request->user()->id,
+        );
     }
 
     private function routePrefix(Request $request): string

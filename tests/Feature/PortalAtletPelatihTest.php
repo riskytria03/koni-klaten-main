@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Atlet;
 use App\Models\CabangOlahraga;
+use App\Models\IzinLatihan;
 use App\Models\Pelatih;
+use App\Models\Prestasi;
+use App\Models\ProfileChangeRequest;
 use App\Models\TemplateSurat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,7 +83,7 @@ class PortalAtletPelatihTest extends TestCase
         return $user;
     }
 
-    public function test_atlet_can_update_only_own_biodata_and_profile_photo(): void
+    public function test_atlet_can_submit_own_biodata_and_profile_photo_for_review(): void
     {
         $cabor = $this->cabor();
         [$user, $atlet] = $this->atletAccount($cabor);
@@ -98,18 +101,22 @@ class PortalAtletPelatihTest extends TestCase
             'foto' => UploadedFile::fake()->createWithContent('atlet.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0YkAAAAASUVORK5CYII=')),
         ])->assertRedirect(route('atlet.profil'));
 
-        $this->assertDatabaseHas('atlets', [
-            'id' => $atlet->id,
-            'nama_lengkap' => 'Nama Atlet Baru',
-            'cabang_olahraga_id' => $cabor->id,
-            'status' => 'aktif',
-            'email' => 'kontak-atlet@example.test',
-        ]);
-        $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'Nama Atlet Baru']);
-        $this->assertNotNull($atlet->fresh()->foto_path);
+        $request = ProfileChangeRequest::query()->where([
+            'entity_type' => 'atlet',
+            'entity_id' => $atlet->id,
+            'user_id' => $user->id,
+            'status' => ProfileChangeRequest::STATUS_PENDING,
+        ])->firstOrFail();
+
+        $this->assertSame('Nama Atlet Baru', $request->submitted_data['nama_lengkap']);
+        $this->assertSame('kontak-atlet@example.test', $request->submitted_data['email']);
+        $this->assertStringStartsWith('profile-change-requests/atlet/', $request->submitted_data['foto_path']);
+        $this->assertSame('Atlet Uji', $atlet->fresh()->nama_lengkap);
+        $this->assertSame('atlet@example.test', $atlet->fresh()->email);
+        $this->assertSame($cabor->id, $atlet->fresh()->cabang_olahraga_id);
     }
 
-    public function test_pelatih_can_update_own_biodata_and_coaching_information(): void
+    public function test_pelatih_can_submit_biodata_and_coaching_changes_for_review(): void
     {
         $cabor = $this->cabor();
         [$user, $pelatih] = $this->pelatihAccount($cabor);
@@ -128,13 +135,16 @@ class PortalAtletPelatihTest extends TestCase
             'pengalaman_tahun' => 12,
         ])->assertRedirect(route('pelatih.profil'));
 
-        $this->assertDatabaseHas('pelatihs', [
-            'id' => $pelatih->id,
-            'nama_lengkap' => 'Pelatih Diperbarui',
-            'cabang_olahraga_id' => $cabor->id,
-            'pendidikan_terakhir' => 'S1 Kepelatihan',
-            'pengalaman_tahun' => 12,
-        ]);
+        $request = ProfileChangeRequest::query()->where([
+            'entity_type' => 'pelatih',
+            'entity_id' => $pelatih->id,
+            'user_id' => $user->id,
+            'status' => ProfileChangeRequest::STATUS_PENDING,
+        ])->firstOrFail();
+
+        $this->assertSame('Pelatih Diperbarui', $request->submitted_data['nama_lengkap']);
+        $this->assertSame('S1 Kepelatihan', $request->submitted_data['pendidikan_terakhir']);
+        $this->assertSame('Pelatih Uji', $pelatih->fresh()->nama_lengkap);
     }
 
     public function test_achievement_is_private_until_verified_by_own_cabor_admin(): void
@@ -162,7 +172,7 @@ class PortalAtletPelatihTest extends TestCase
 
         $this->get(route('public.cabor.show', $cabor))->assertOk()->assertDontSeeText('Kejuaraan Uji Klaten');
 
-        $prestasi = \App\Models\Prestasi::firstOrFail();
+        $prestasi = Prestasi::firstOrFail();
         $this->actingAs($admin)->post(route('cabor.prestasi.review', $prestasi), [
             'status' => 'terverifikasi',
         ])->assertRedirect(route('cabor.prestasi.index'));
@@ -174,7 +184,6 @@ class PortalAtletPelatihTest extends TestCase
         ]);
         $this->get(route('public.cabor.show', $cabor))->assertOk()->assertSeeText('Kejuaraan Uji Klaten')->assertSeeText('Juara 1');
     }
-
 
     public function test_coach_achievement_is_also_verified_by_admin_cabor_before_publication(): void
     {
@@ -190,7 +199,7 @@ class PortalAtletPelatihTest extends TestCase
             'bukti' => UploadedFile::fake()->create('penghargaan.pdf', 120, 'application/pdf'),
         ])->assertRedirect(route('pelatih.prestasi.index'));
 
-        $prestasi = \App\Models\Prestasi::firstOrFail();
+        $prestasi = Prestasi::firstOrFail();
         $this->assertSame(null, $prestasi->atlet_id);
         $this->assertNotNull($prestasi->pelatih_id);
         $this->get(route('public.cabor.show', $cabor))->assertOk()->assertDontSeeText('Penghargaan Pelatih Daerah');
@@ -217,7 +226,7 @@ class PortalAtletPelatihTest extends TestCase
             'bukti' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
         ])->assertRedirect();
 
-        $prestasi = \App\Models\Prestasi::firstOrFail();
+        $prestasi = Prestasi::firstOrFail();
         $this->actingAs($adminA)->post(route('cabor.prestasi.review', $prestasi), [
             'status' => 'terverifikasi',
         ])->assertNotFound();
@@ -262,7 +271,7 @@ class PortalAtletPelatihTest extends TestCase
             'file' => UploadedFile::fake()->create('izin.pdf', 100, 'application/pdf'),
         ])->assertRedirect();
 
-        $izin = \App\Models\IzinLatihan::firstOrFail();
+        $izin = IzinLatihan::firstOrFail();
         $this->actingAs($userA)->get(route('atlet.izin-latihan.download', $izin))->assertNotFound();
     }
 

@@ -6,6 +6,7 @@
         ['label' => 'Data Pelatih', 'route' => 'sekretaris.pelatih.index', 'active' => 'sekretaris.pelatih.*'],
         ['label' => 'Struktur Organisasi', 'route' => 'sekretaris.pengurus.index', 'active' => 'sekretaris.pengurus.*'],
         ['label' => 'Persuratan & Persetujuan', 'route' => 'sekretaris.surat.index', 'active' => 'sekretaris.surat.*'],
+        ['label' => 'Arsip Dokumen', 'route' => 'arsip-dokumen.index', 'active' => 'arsip-dokumen.*'],
         ['label' => 'Template Surat', 'route' => 'sekretaris.templates.index', 'active' => 'sekretaris.templates.*'],
         ['label' => 'Laporan & Rekapitulasi', 'route' => 'sekretaris.laporan.index', 'active' => 'sekretaris.laporan.*'],
         ['label' => 'Absensi QR & Rekap', 'route' => 'sekretaris.absensi.index', 'active' => 'sekretaris.absensi.*'],

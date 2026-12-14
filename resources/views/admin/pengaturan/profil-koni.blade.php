@@ -12,7 +12,7 @@
     <section class="rounded-2xl bg-gradient-to-r from-[#A90010] to-[#E60012] p-6 text-white">
         <p class="text-xs font-bold tracking-[0.2em] text-yellow-200">KONTEN PUBLIK WEBSITE</p>
         <h2 class="mt-2 text-2xl font-black">Kelola identitas dan profil KONI Klaten</h2>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-red-100">Informasi yang disimpan di sini digunakan pada halaman profil dan identitas portal publik.</p>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-red-100">Nama organisasi, alamat sekretariat, dan logo di sini juga menjadi kop utama surat baru. Pembuat surat dapat menambahkan nama serta alamat unit tanpa mengubah kop global.</p>
     </section>
 
     @if ($errors->any())

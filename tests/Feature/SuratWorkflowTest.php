@@ -237,6 +237,96 @@ class SuratWorkflowTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_internal_roles_can_open_the_letter_editor_but_members_cannot(): void
+    {
+        $cabor = $this->cabor('Editor Surat Uji');
+        $routeByRole = [
+            'admin_koni' => 'admin.persuratan.create',
+            'ketua_koni' => 'admin.persuratan.create',
+            'sekretaris_koni' => 'sekretaris.surat.create',
+            'staff_koni' => 'staff.surat.create',
+            'admin_cabor' => 'cabor.surat.create',
+        ];
+
+        foreach ($routeByRole as $role => $routeName) {
+            $user = $this->userWithRole($role, $role === 'admin_cabor' ? $cabor : null);
+
+            $this->actingAs($user)
+                ->get(route($routeName))
+                ->assertOk()
+                ->assertSee('Editor Surat KONI');
+        }
+
+        $athlete = $this->userWithRole('atlet');
+        $this->actingAs($athlete)
+            ->get(route('cabor.surat.create'))
+            ->assertForbidden();
+    }
+
+    public function test_editor_submission_sanitizes_content_and_uses_the_shared_letterhead(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $staff = $this->userWithRole('staff_koni');
+
+        $this->actingAs($admin)
+            ->post(route('admin.persuratan.store'), [
+                'perihal' => 'LPJ kegiatan KONI',
+                'jenis_surat' => 'lpj',
+                'tanggal_surat' => now()->toDateString(),
+                'penerima_nama' => 'Ketua KONI',
+                'unit_name' => 'Bidang Pembinaan Prestasi',
+                'body_html' => '<p>Isi <strong>laporan</strong></p><script>window.pwned=1</script><img src="x" onerror="window.pwned=2"><a href="javascript:alert(1)" onclick="window.pwned=3">tautan</a>',
+                'submit' => '1',
+            ])
+            ->assertRedirect(route('admin.persuratan.show', Surat::query()->where('perihal', 'LPJ kegiatan KONI')->firstOrFail()));
+
+        $surat = Surat::query()->where('perihal', 'LPJ kegiatan KONI')->firstOrFail();
+        $this->assertSame(Surat::STATUS_DIAJUKAN, $surat->status);
+        $this->assertSame('lpj', $surat->jenis_surat);
+        $this->assertStringContainsString('<strong>laporan</strong>', $surat->body_html);
+        $this->assertStringNotContainsString('<script', $surat->body_html);
+        $this->assertStringNotContainsString('onerror', $surat->body_html);
+        $this->assertStringNotContainsString('onclick', $surat->body_html);
+        $this->assertStringNotContainsString('javascript:', $surat->body_html);
+        $this->assertSame('KONI Klaten', $surat->kop_snapshot['nama_singkat']);
+
+        $this->actingAs($staff)
+            ->get(route('staff.surat.print', $surat))
+            ->assertOk()
+            ->assertSee('Komite Olahraga Nasional Indonesia Kabupaten Klaten')
+            ->assertSee('Isi')
+            ->assertDontSee('window.pwned');
+    }
+
+    public function test_staff_can_create_a_linked_reply_and_cannot_review_their_own_submission(): void
+    {
+        $cabor = $this->cabor('Cabor Balasan Uji');
+        $adminCabor = $this->userWithRole('admin_cabor', $cabor);
+        $staff = $this->userWithRole('staff_koni');
+        $original = $this->createAndSubmitSurat($adminCabor, 'Surat asal untuk balasan');
+
+        $this->actingAs($staff)
+            ->post(route('staff.surat.reply.store', $original), [
+                'perihal' => 'Balasan surat asal untuk balasan',
+                'tanggal_surat' => now()->toDateString(),
+                'penerima_nama' => 'Admin Cabor',
+                'body_html' => '<p>Jawaban resmi atas surat tersebut.</p>',
+                'submit' => '1',
+            ])
+            ->assertRedirect(route('staff.surat.show', Surat::query()->where('perihal', 'Balasan surat asal untuk balasan')->firstOrFail()));
+
+        $reply = Surat::query()->where('perihal', 'Balasan surat asal untuk balasan')->firstOrFail();
+        $this->assertSame('balasan', $reply->jenis_surat);
+        $this->assertSame($original->id, $reply->reply_to_surat_id);
+        $this->assertSame(Surat::STATUS_DIAJUKAN, $reply->status);
+
+        $this->actingAs($staff)
+            ->post(route('staff.surat.teruskan', $reply), ['catatan_staff' => 'Pemeriksaan mandiri tidak diizinkan.'])
+            ->assertForbidden();
+
+        $this->assertSame(Surat::STATUS_DIAJUKAN, $reply->refresh()->status);
+    }
+
     public function test_staff_and_admin_can_manage_templates_while_admin_cabor_only_sees_active_templates(): void
     {
         $cabor = $this->cabor('Voli Template Uji');

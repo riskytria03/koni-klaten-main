@@ -9,12 +9,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Surat extends Model
 {
     public const STATUS_DRAFT = 'draft';
+
     public const STATUS_DIAJUKAN = 'diajukan';
+
     public const STATUS_REVISI = 'revisi';
+
     public const STATUS_DITERUSKAN = 'diteruskan_admin';
+
     public const STATUS_PERLU_REVISI_STAFF = 'perlu_revisi_staff';
+
     public const STATUS_MENUNGGU_PENYAMPAIAN = 'menunggu_penyampaian';
+
     public const STATUS_DITERIMA = 'diterima';
+
     public const STATUS_DITOLAK = 'ditolak';
 
     protected $fillable = [
@@ -28,6 +35,13 @@ class Surat extends Model
         'nomor_surat',
         'tanggal_surat',
         'ringkasan',
+        'body_html',
+        'penerima_nama',
+        'penerima_alamat',
+        'unit_name',
+        'unit_address',
+        'kop_snapshot',
+        'reply_to_surat_id',
         'file_path',
         'file_original_name',
         'staff_attachment_path',
@@ -48,6 +62,7 @@ class Surat extends Model
     {
         return [
             'tanggal_surat' => 'date',
+            'kop_snapshot' => 'array',
             'diajukan_at' => 'datetime',
             'diteruskan_at' => 'datetime',
             'diputuskan_at' => 'datetime',
@@ -75,6 +90,16 @@ class Surat extends Model
         return $this->belongsTo(User::class, 'admin_koni_id');
     }
 
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_surat_id');
+    }
+
+    public function replies(): HasMany
+    {
+        return $this->hasMany(self::class, 'reply_to_surat_id');
+    }
+
     /**
      * Alias lama dipertahankan untuk kompatibilitas dengan modul sebelumnya.
      */
@@ -98,12 +123,28 @@ class Surat extends Model
         return [
             self::STATUS_DRAFT => 'Draft',
             self::STATUS_DIAJUKAN => 'Menunggu pemeriksaan Staff',
-            self::STATUS_REVISI => 'Perlu revisi Admin Cabor',
+            self::STATUS_REVISI => 'Perlu revisi pembuat surat',
             self::STATUS_DITERUSKAN => 'Menunggu persetujuan Ketua / Sekretaris KONI',
             self::STATUS_PERLU_REVISI_STAFF => 'Keputusan revisi menunggu Staff',
             self::STATUS_MENUNGGU_PENYAMPAIAN => 'Menunggu penyampaian hasil',
             self::STATUS_DITERIMA => 'Diterima',
             self::STATUS_DITOLAK => 'Ditolak',
+        ];
+    }
+
+    public static function jenisSuratLabels(): array
+    {
+        return [
+            'lpj' => 'Laporan Pertanggungjawaban (LPJ)',
+            'proposal_permohonan' => 'Proposal Permohonan',
+            'peminjaman' => 'Surat Peminjaman',
+            'pemberitahuan' => 'Surat Pemberitahuan',
+            'permohonan_izin' => 'Surat Permohonan Izin',
+            'balasan' => 'Surat Balasan',
+            'permohonan' => 'Permohonan',
+            'izin' => 'Izin',
+            'rekomendasi' => 'Rekomendasi',
+            'lainnya' => 'Lainnya',
         ];
     }
 }

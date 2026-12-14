@@ -28,6 +28,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\SystemHealthController;
+use App\Http\Controllers\DocumentArchiveController;
 
 
 // Rute inventaris dipakai bersama oleh beberapa role. Mode akses menentukan
@@ -42,6 +43,9 @@ $registerInventoryRoutes = static function (string $mode): void {
     Route::get('inventaris/kategori', [$categoryController, 'index'])->name('inventaris.kategori.index');
     Route::get('inventaris/laporan', [$reportController, 'index'])->name('inventaris.laporan');
     Route::get('inventaris/laporan/export', [$reportController, 'export'])->name('inventaris.laporan.export');
+    Route::get('inventaris/{inventoryItem}/foto', [$itemController, 'photo'])
+        ->whereNumber('inventoryItem')
+        ->name('inventaris.foto');
 
     if ($mode === 'manage') {
         Route::post('inventaris/kategori', [$categoryController, 'store'])->name('inventaris.kategori.store');
@@ -225,6 +229,15 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
     Route::resource('agenda', AgendaController::class)->except(['show']);
 
     Route::get('persuratan', [SuratController::class, 'index'])->name('persuratan.index');
+    Route::get('persuratan/create', [SuratController::class, 'create'])->name('persuratan.create');
+    Route::post('persuratan', [SuratController::class, 'store'])->name('persuratan.store');
+    Route::get('persuratan/{surat}/edit', [SuratController::class, 'edit'])->name('persuratan.edit');
+    Route::put('persuratan/{surat}', [SuratController::class, 'update'])->name('persuratan.update');
+    Route::delete('persuratan/{surat}', [SuratController::class, 'destroy'])->name('persuratan.destroy');
+    Route::post('persuratan/{surat}/ajukan', [SuratController::class, 'submit'])->name('persuratan.submit');
+    Route::get('persuratan/{surat}/cetak', [SuratController::class, 'print'])->name('persuratan.print');
+    Route::get('persuratan/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('persuratan.reply.create');
+    Route::post('persuratan/{surat}/balasan', [SuratController::class, 'storeReply'])->name('persuratan.reply.store');
     Route::get('persuratan/{surat}', [SuratController::class, 'show'])->name('persuratan.show');
     Route::post('persuratan/{surat}/keputusan', [SuratController::class, 'decide'])->name('persuratan.keputusan');
     Route::get('persuratan/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('persuratan.file');
@@ -331,6 +344,19 @@ Route::middleware(['auth', 'role:admin_koni'])
     Route::post('/absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
 });
 
+Route::middleware(['auth', 'role:admin_koni|ketua_koni|sekretaris_koni|staff_koni|admin_cabor'])
+    ->prefix('arsip-dokumen')
+    ->name('arsip-dokumen.')
+    ->group(function () {
+        Route::get('/', [DocumentArchiveController::class, 'index'])->name('index');
+        Route::post('/folders', [DocumentArchiveController::class, 'storeFolder'])->name('folders.store');
+        Route::put('/folders/{documentFolder}', [DocumentArchiveController::class, 'updateFolder'])->name('folders.update');
+        Route::delete('/folders/{documentFolder}', [DocumentArchiveController::class, 'destroyFolder'])->name('folders.destroy');
+        Route::post('/documents', [DocumentArchiveController::class, 'storeDocument'])->name('documents.store');
+        Route::get('/documents/{storedDocument}/download', [DocumentArchiveController::class, 'download'])->name('documents.download');
+        Route::delete('/documents/{storedDocument}', [DocumentArchiveController::class, 'destroyDocument'])->name('documents.destroy');
+    });
+
 // Sekretaris memiliki akses baca data organisasi, persuratan, template, dan laporan.
 Route::middleware(['auth', 'role:sekretaris_koni'])
     ->prefix('sekretaris')
@@ -343,6 +369,15 @@ Route::middleware(['auth', 'role:sekretaris_koni'])
     Route::get('pengurus', [StaffPanelController::class, 'pengurus'])->name('pengurus.index');
 
     Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
+    Route::get('surat/create', [SuratController::class, 'create'])->name('surat.create');
+    Route::post('surat', [SuratController::class, 'store'])->name('surat.store');
+    Route::get('surat/{surat}/edit', [SuratController::class, 'edit'])->name('surat.edit');
+    Route::put('surat/{surat}', [SuratController::class, 'update'])->name('surat.update');
+    Route::delete('surat/{surat}', [SuratController::class, 'destroy'])->name('surat.destroy');
+    Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
+    Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
+    Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
+    Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
     Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
     Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
     Route::post('surat/{surat}/keputusan', [SuratController::class, 'decide'])->name('surat.keputusan');
@@ -420,6 +455,9 @@ Route::middleware([
 
     Route::resource('surat', SuratController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
     Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
+    Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
+    Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
+    Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
     Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
     Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
     Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
@@ -496,6 +534,15 @@ Route::middleware([
     Route::resource('agenda', AgendaController::class)->except(['show']);
 
     Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
+    Route::get('surat/create', [SuratController::class, 'create'])->name('surat.create');
+    Route::post('surat', [SuratController::class, 'store'])->name('surat.store');
+    Route::get('surat/{surat}/edit', [SuratController::class, 'edit'])->name('surat.edit');
+    Route::put('surat/{surat}', [SuratController::class, 'update'])->name('surat.update');
+    Route::delete('surat/{surat}', [SuratController::class, 'destroy'])->name('surat.destroy');
+    Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
+    Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
+    Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
+    Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
     Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
     Route::post('surat/{surat}/revisi', [SuratController::class, 'requestRevision'])->name('surat.revisi');
     Route::post('surat/{surat}/teruskan', [SuratController::class, 'forward'])->name('surat.teruskan');

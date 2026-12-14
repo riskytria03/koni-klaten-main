@@ -13,7 +13,7 @@
         <p class="text-xs font-bold tracking-[0.2em] text-yellow-300">SISTEM ADMINISTRASI KONI KLATEN</p>
         <h2 class="mt-2 text-2xl font-black">Manajemen Persuratan</h2>
         <p class="mt-2 max-w-3xl text-sm leading-relaxed text-gray-200">
-            Surat dari Admin Cabor diperiksa Staff KONI terlebih dahulu, lalu diteruskan kepada Ketua, Sekretaris, atau Admin KONI untuk satu keputusan. Riwayat proses dan keputusan tercatat pada setiap surat.
+            Buat surat langsung di editor website, simpan sebagai draft, atau ajukan ke Staff KONI. Pemeriksaan, keputusan pimpinan, dan riwayat proses tetap tercatat pada setiap surat.
         </p>
     </section>
 
@@ -42,9 +42,7 @@
                     @endif
                 </p>
             </div>
-            @if ($prefix === 'cabor')
-                <a href="{{ route('cabor.surat.create') }}" class="inline-flex items-center justify-center rounded-lg bg-[#E60012] px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700">+ Buat Surat</a>
-            @endif
+            <a href="{{ route($routeBase.'.create') }}" class="inline-flex items-center justify-center rounded-lg bg-[#E60012] px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700">+ Buat Surat</a>
         </div>
 
         <form method="GET" class="mt-5 grid gap-3 md:grid-cols-[1fr_220px_auto]">
@@ -86,7 +84,7 @@
                         <tr class="align-top">
                             <td class="px-4 py-4">
                                 <p class="font-bold text-gray-900">{{ $item->perihal }}</p>
-                                <p class="mt-1 text-xs text-gray-500">{{ ucfirst($item->jenis_surat) }} · {{ $item->nomor_surat ?: 'Nomor belum diisi' }}</p>
+                                <p class="mt-1 text-xs text-gray-500">{{ \App\Models\Surat::jenisSuratLabels()[$item->jenis_surat] ?? ucfirst($item->jenis_surat) }} · {{ $item->nomor_surat ?: 'Nomor belum diisi' }}</p>
                             </td>
                             <td class="px-4 py-4 text-gray-600">{{ $item->cabangOlahraga?->nama ?? 'KONI Kabupaten Klaten' }}</td>
                             <td class="px-4 py-4 whitespace-nowrap text-gray-600">{{ $item->tanggal_surat?->format('d M Y') }}</td>

@@ -78,6 +78,10 @@ class InventorySecurityTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($staff)
+            ->get(route('staff.inventaris.foto', $caborItem))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
             ->post(route('staff.inventaris.peminjaman.store', $centralItem), [
                 'peminjam' => 'Panitia KONI',
                 'jumlah' => 1,
@@ -146,6 +150,7 @@ class InventorySecurityTest extends TestCase
                 'satuan' => 'unit',
                 'kondisi' => 'baik',
                 'lokasi' => 'Gudang Audio',
+                'tanggal_masuk' => now()->toDateString(),
                 'status' => 'aktif',
             ])
             ->assertRedirect();

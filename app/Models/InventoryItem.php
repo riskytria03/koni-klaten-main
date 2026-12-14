@@ -11,11 +11,22 @@ class InventoryItem extends Model
 {
     use SoftDeletes;
 
+    public const FORM_CONDITIONS = [
+        'rusak' => 'Rusak',
+        'baru' => 'Baru',
+        'layak_pakai' => 'Masih bisa digunakan',
+        'perlu_perbaikan' => 'Perlu perbaikan',
+    ];
+
     public const CONDITIONS = [
-        'baik' => 'Baik',
-        'rusak_ringan' => 'Rusak ringan',
-        'rusak_berat' => 'Rusak berat',
-        'tidak_layak' => 'Tidak layak pakai',
+        'rusak' => 'Rusak',
+        'baru' => 'Baru',
+        'layak_pakai' => 'Masih bisa digunakan',
+        'perlu_perbaikan' => 'Perlu perbaikan',
+        'baik' => 'Masih bisa digunakan',
+        'rusak_ringan' => 'Perlu perbaikan',
+        'rusak_berat' => 'Rusak',
+        'tidak_layak' => 'Rusak',
     ];
 
     protected $table = 'inventory_items';
@@ -31,6 +42,8 @@ class InventoryItem extends Model
         'kondisi',
         'lokasi',
         'tanggal_perolehan',
+        'tanggal_masuk',
+        'foto_path',
         'harga_perolehan',
         'status',
         'created_by',
@@ -41,9 +54,20 @@ class InventoryItem extends Model
     {
         return [
             'tanggal_perolehan' => 'date',
+            'tanggal_masuk' => 'date',
             'harga_perolehan' => 'decimal:2',
             'jumlah' => 'integer',
         ];
+    }
+
+    public static function formCondition(?string $condition): string
+    {
+        return match ($condition) {
+            'baik' => 'layak_pakai',
+            'rusak_ringan' => 'perlu_perbaikan',
+            'rusak_berat', 'tidak_layak' => 'rusak',
+            default => array_key_exists($condition ?? '', self::FORM_CONDITIONS) ? $condition : 'baru',
+        };
     }
 
     public function category(): BelongsTo
