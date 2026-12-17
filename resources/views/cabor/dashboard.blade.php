@@ -7,6 +7,8 @@
 @section('content')
 
 <section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#A90010] to-[#E60012] p-7 text-white shadow-lg">
+    @include('partials.dashboard-background')
+    <div class="relative z-10">
 
     <p class="text-xs font-bold tracking-widest text-yellow-300">
         SISTEM MANAJEMEN CABANG OLAHRAGA
@@ -22,6 +24,7 @@
 
     <div class="mt-6 inline-flex rounded-lg bg-black/20 px-4 py-2 text-xs font-bold text-yellow-300">
         ADMIN CABOR
+    </div>
     </div>
 
 </section>

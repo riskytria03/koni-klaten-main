@@ -2,29 +2,30 @@
 
 namespace App\Providers;
 
-use App\Models\ProfilKoni;
-use App\Models\WebsiteAppearanceSetting;
+use App\Models\Agenda;
+use App\Models\Atlet;
+use App\Models\CabangOlahraga;
+use App\Models\DashboardSetting;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
-use App\Models\Atlet;
-use App\Models\Pelatih;
-use App\Models\CabangOlahraga;
-use App\Models\Pengurus;
-use App\Models\Prestasi;
-use App\Models\Agenda;
-use App\Models\Surat;
-use App\Models\TemplateSurat;
-use App\Models\Publikasi;
-use App\Models\IzinLatihan;
 use App\Models\InventoryLoan;
 use App\Models\InventoryMovement;
+use App\Models\IzinLatihan;
+use App\Models\Pelatih;
+use App\Models\Pengurus;
+use App\Models\Prestasi;
+use App\Models\ProfilKoni;
+use App\Models\Publikasi;
+use App\Models\Surat;
+use App\Models\TemplateSurat;
 use App\Models\User;
+use App\Models\WebsiteAppearanceSetting;
 use App\Observers\AuditableObserver;
+use App\Policies\InventoryCategoryPolicy;
+use App\Policies\InventoryItemPolicy;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
-use App\Policies\InventoryCategoryPolicy;
-use App\Policies\InventoryItemPolicy;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -41,6 +42,30 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(InventoryItem::class, InventoryItemPolicy::class);
         Gate::policy(InventoryCategory::class, InventoryCategoryPolicy::class);
+
+        $dashboardViews = [
+            'admin.dashboard' => 'admin_koni',
+            'ketua.dashboard' => 'ketua_koni',
+            'sekretaris.dashboard' => 'sekretaris_koni',
+            'staff.dashboard' => 'staff_koni',
+            'cabor.dashboard' => 'admin_cabor',
+            'atlet.dashboard' => 'atlet',
+            'pelatih.dashboard' => 'pelatih',
+            'dashboard.index' => 'atlet_pelatih',
+        ];
+
+        View::composer(array_keys($dashboardViews), function (\Illuminate\View\View $view) use ($dashboardViews): void {
+            $settings = DashboardSetting::current();
+            $backdropPath = $settings->backdropPathFor($dashboardViews[$view->getName()]);
+
+            $view->with([
+                'dashboardBackgroundUrl' => $backdropPath
+                    ? '/storage/'.ltrim($backdropPath, '/')
+                    : asset('images/dashboard-sports-backdrop.svg'),
+                'dashboardBackgroundPosition' => $settings->background_position,
+                'dashboardOverlayOpacity' => $settings->overlay_opacity,
+            ]);
+        });
 
         foreach ([
             User::class,

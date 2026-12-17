@@ -99,6 +99,12 @@
                 Agenda & Kejuaraan
             </a>
 
+            <a href="{{ route('staff.informasi-beranda.index') }}"
+               class="block rounded-xl px-4 py-3 text-sm font-semibold
+               {{ request()->routeIs('staff.informasi-beranda.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">
+                Jadwal & Peminjaman Tempat
+            </a>
+
             <a href="{{ route('staff.surat.index') }}"
                class="block rounded-xl px-4 py-3 text-sm font-semibold
                {{ request()->routeIs('staff.surat.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">
@@ -187,6 +193,7 @@
                         <a href="{{ route('staff.agenda.index') }}">
                             Agenda & Kejuaraan
                         </a>
+                        <a href="{{ route('staff.informasi-beranda.index') }}">Jadwal & Peminjaman Tempat</a>
                         <a href="{{ route('staff.surat.index') }}">Persuratan</a>
                         <a href="{{ route('staff.templates.index') }}">Template Surat</a>
                         <a href="{{ route('staff.publikasi.index') }}">Dokumentasi & Publikasi</a>

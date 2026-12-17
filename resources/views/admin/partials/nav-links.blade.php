@@ -41,6 +41,13 @@
     ];
 
     if (!$isKetua) {
+        $groups[] = [
+            'label' => 'Informasi Publik',
+            'items' => [
+                ['label' => 'Jadwal & Peminjaman Tempat', 'route' => 'admin.informasi-beranda.index', 'active' => 'admin.informasi-beranda.*'],
+            ],
+        ];
+
         array_unshift($groups[0]['items'], [
             'label' => 'Master Data',
             'route' => 'admin.master-data.index',

@@ -1,44 +1,62 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Cabor\CaborPanelController;
-use App\Http\Controllers\Staff\StaffPanelController;
-use App\Http\Controllers\Atlet\AtletPanelController;
-use App\Http\Controllers\Pelatih\PelatihPanelController;
-use App\Http\Controllers\PublicPortalController;
-use App\Http\Controllers\PublicAgendaController;
-use App\Http\Controllers\AgendaController;
-use App\Http\Controllers\SuratController;
-use App\Http\Controllers\TemplateSuratController;
-use App\Http\Controllers\Portal\PrestasiController as PortalPrestasiController;
-use App\Http\Controllers\Cabor\PrestasiController as CaborPrestasiController;
-use App\Http\Controllers\Portal\IzinLatihanController;
-use App\Http\Controllers\Cabor\IzinLatihanController as CaborIzinLatihanController;
-use App\Http\Controllers\PublikasiController;
-use App\Http\Controllers\PublicPublikasiController;
+use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AtletController;
+use App\Http\Controllers\Admin\AttendanceSessionController;
+use App\Http\Controllers\Admin\CabangOlahragaController;
 use App\Http\Controllers\Admin\CustomFieldController;
 use App\Http\Controllers\Admin\DashboardAppearanceController;
-use App\Http\Controllers\Admin\AttendanceSessionController;
-use App\Http\Controllers\Attendance\AttendanceCheckInController;
-use App\Http\Controllers\PimpinanDashboardController;
-use App\Http\Controllers\Admin\ProfilKoniController;
+use App\Http\Controllers\Admin\PelatihController;
+use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\PrestasiMonitoringController;
-use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Admin\ProfileChangeRequestController;
+use App\Http\Controllers\Admin\ProfilKoniController;
+use App\Http\Controllers\Admin\StrukturOrganisasiController;
+use App\Http\Controllers\Admin\WebsiteAppearanceController;
+use App\Http\Controllers\AgendaController;
+use App\Http\Controllers\Atlet\AtletPanelController;
+use App\Http\Controllers\Attendance\AttendanceCheckInController;
+use App\Http\Controllers\Attendance\AttendanceScheduleController;
 use App\Http\Controllers\AuditLogController;
-use App\Http\Controllers\SystemHealthController;
+use App\Http\Controllers\Cabor\CaborPanelController;
+use App\Http\Controllers\Cabor\IzinLatihanController as CaborIzinLatihanController;
+use App\Http\Controllers\Cabor\PengurusController;
+use App\Http\Controllers\Cabor\PrestasiController as CaborPrestasiController;
 use App\Http\Controllers\DocumentArchiveController;
-
+use App\Http\Controllers\InformasiBerandaController;
+use App\Http\Controllers\Inventory\InventoryCategoryController;
+use App\Http\Controllers\Inventory\InventoryController;
+use App\Http\Controllers\Inventory\InventoryLoanController;
+use App\Http\Controllers\Inventory\InventoryMovementController;
+use App\Http\Controllers\Inventory\InventoryReportController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Pelatih\PelatihPanelController;
+use App\Http\Controllers\PimpinanDashboardController;
+use App\Http\Controllers\Portal\IzinLatihanController;
+use App\Http\Controllers\Portal\PrestasiController as PortalPrestasiController;
+use App\Http\Controllers\PublicAgendaController;
+use App\Http\Controllers\PublicPortalController;
+use App\Http\Controllers\PublicPublikasiController;
+use App\Http\Controllers\PublicStatistikController;
+use App\Http\Controllers\PublikasiController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\Staff\StaffPanelController;
+use App\Http\Controllers\SuratController;
+use App\Http\Controllers\SuratMessageController;
+use App\Http\Controllers\SystemHealthController;
+use App\Http\Controllers\TemplateSuratController;
+use Illuminate\Support\Facades\Route;
 
 // Rute inventaris dipakai bersama oleh beberapa role. Mode akses menentukan
 // apakah pengguna dapat mengelola master, menjalankan transaksi, atau hanya membaca.
 $registerInventoryRoutes = static function (string $mode): void {
-    $categoryController = \App\Http\Controllers\Inventory\InventoryCategoryController::class;
-    $itemController = \App\Http\Controllers\Inventory\InventoryController::class;
-    $movementController = \App\Http\Controllers\Inventory\InventoryMovementController::class;
-    $loanController = \App\Http\Controllers\Inventory\InventoryLoanController::class;
-    $reportController = \App\Http\Controllers\Inventory\InventoryReportController::class;
+    $categoryController = InventoryCategoryController::class;
+    $itemController = InventoryController::class;
+    $movementController = InventoryMovementController::class;
+    $loanController = InventoryLoanController::class;
+    $reportController = InventoryReportController::class;
 
     Route::get('inventaris/kategori', [$categoryController, 'index'])->name('inventaris.kategori.index');
     Route::get('inventaris/laporan', [$reportController, 'index'])->name('inventaris.laporan');
@@ -57,6 +75,7 @@ $registerInventoryRoutes = static function (string $mode): void {
         Route::post('inventaris/peminjaman/{inventoryLoan}/kembali', [$loanController, 'return'])->whereNumber('inventoryLoan')->name('inventaris.peminjaman.return');
 
         Route::resource('inventaris', $itemController)->parameters(['inventaris' => 'inventoryItem']);
+
         return;
     }
 
@@ -66,6 +85,7 @@ $registerInventoryRoutes = static function (string $mode): void {
         Route::post('inventaris/{inventoryItem}/mutasi', [$movementController, 'store'])->whereNumber('inventoryItem')->name('inventaris.mutasi');
         Route::post('inventaris/{inventoryItem}/peminjaman', [$loanController, 'store'])->whereNumber('inventoryItem')->name('inventaris.peminjaman.store');
         Route::post('inventaris/peminjaman/{inventoryLoan}/kembali', [$loanController, 'return'])->whereNumber('inventoryLoan')->name('inventaris.peminjaman.return');
+
         return;
     }
 
@@ -73,14 +93,24 @@ $registerInventoryRoutes = static function (string $mode): void {
     Route::get('inventaris/{inventoryItem}', [$itemController, 'show'])->whereNumber('inventoryItem')->name('inventaris.show');
 };
 
+Route::middleware(['auth', 'role:admin_koni|staff_koni'])->group(function () {
+    foreach (['admin', 'staff'] as $prefix) {
+        Route::prefix($prefix)->name($prefix.'.')->group(function () {
+            Route::resource('informasi-beranda', InformasiBerandaController::class)
+                ->except(['show'])
+                ->parameters(['informasi-beranda' => 'informasiBeranda']);
+        });
+    }
+});
+
 Route::get('/', [PublicPortalController::class, 'home'])->name('public.home');
-Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('public.sitemap');
+Route::get('/sitemap.xml', SitemapController::class)->name('public.sitemap');
 Route::get('/cabang-olahraga', [PublicPortalController::class, 'caborIndex'])->name('public.cabor.index');
 Route::get('/cabang-olahraga/{cabangOlahraga}', [PublicPortalController::class, 'caborShow'])
     ->whereNumber('cabangOlahraga')
     ->name('public.cabor.show');
 Route::get('/struktur-pengurus', [PublicPortalController::class, 'strukturIndex'])->name('public.struktur.index');
-Route::get('/statistik-prestasi', [\App\Http\Controllers\PublicStatistikController::class, 'index'])->name('public.statistik.index');
+Route::get('/statistik-prestasi', [PublicStatistikController::class, 'index'])->name('public.statistik.index');
 Route::get('/agenda', [PublicAgendaController::class, 'index'])->name('public.agenda.index');
 Route::get('/agenda/{agenda:slug}', [PublicAgendaController::class, 'show'])->name('public.agenda.show');
 Route::get('/berita', [PublicPublikasiController::class, 'beritaIndex'])->name('public.berita.index');
@@ -98,13 +128,13 @@ Route::middleware('auth')->group(function () {
         ->where('token', '[A-Za-z0-9_.-]+')
         ->name('attendance.check-in.store');
 
-    Route::get('/akun/keamanan/password', [\App\Http\Controllers\AccountSecurityController::class, 'edit'])
+    Route::get('/akun/keamanan/password', [AccountSecurityController::class, 'edit'])
         ->name('account.password.edit');
-    Route::put('/akun/keamanan/password', [\App\Http\Controllers\AccountSecurityController::class, 'update'])
+    Route::put('/akun/keamanan/password', [AccountSecurityController::class, 'update'])
         ->name('account.password.update');
 
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::get('/pesan', [\App\Http\Controllers\SuratMessageController::class, 'index'])->name('messages.index');
+    Route::get('/pesan', [SuratMessageController::class, 'index'])->name('messages.index');
     Route::post('/notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
 
@@ -154,7 +184,6 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin_koni')
         ->name('dashboard.admin-koni');
 
-
     // Dashboard Ketua dan Sekretaris KONI.
     Route::get('/dashboard/ketua-koni', [PimpinanDashboardController::class, 'ketua'])
         ->middleware('role:ketua_koni')
@@ -171,7 +200,6 @@ Route::middleware('auth')->group(function () {
     )
         ->middleware('role:staff_koni')
         ->name('dashboard.staff-koni');
-
 
     // Dashboard Admin Cabor
     Route::get(
@@ -197,7 +225,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:atlet')
         ->name('dashboard.atlet');
 
-    // Dashboard Pelatih 
+    // Dashboard Pelatih
     Route::get(
         '/dashboard/pelatih',
         [PelatihPanelController::class, 'dashboard']
@@ -207,7 +235,6 @@ Route::middleware('auth')->group(function () {
 
 });
 
-
 // Modul pengelolaan organisasi dapat diakses Admin dan Ketua KONI.
 // Manajemen akun dan pengaturan sistem tetap khusus Admin KONI.
 Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
@@ -215,134 +242,134 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
     ->name('admin.')
     ->group(function () use ($registerInventoryRoutes) {
 
-    Route::resource('cabor', \App\Http\Controllers\Admin\CabangOlahragaController::class)->except(['show']);
-    Route::resource('atlet', \App\Http\Controllers\Admin\AtletController::class)->except(['show']);
-    Route::resource('pelatih', \App\Http\Controllers\Admin\PelatihController::class)->except(['show']);
-    Route::resource('struktur-organisasi', \App\Http\Controllers\Admin\StrukturOrganisasiController::class)->except(['show']);
+        Route::resource('cabor', CabangOlahragaController::class)->except(['show']);
+        Route::resource('atlet', AtletController::class)->except(['show']);
+        Route::resource('pelatih', PelatihController::class)->except(['show']);
+        Route::resource('struktur-organisasi', StrukturOrganisasiController::class)->except(['show']);
 
-    Route::get('riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
-    Route::get('prestasi', [PrestasiMonitoringController::class, 'index'])->name('prestasi.index');
-    Route::get('prestasi/{prestasi}/bukti', [PrestasiMonitoringController::class, 'download'])->name('prestasi.bukti');
+        Route::get('riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('prestasi', [PrestasiMonitoringController::class, 'index'])->name('prestasi.index');
+        Route::get('prestasi/{prestasi}/bukti', [PrestasiMonitoringController::class, 'download'])->name('prestasi.bukti');
 
-    Route::post('agenda/{agenda}/publish', [AgendaController::class, 'publish'])->name('agenda.publish');
-    Route::post('agenda/{agenda}/revisi', [AgendaController::class, 'requestRevision'])->name('agenda.revisi');
-    Route::resource('agenda', AgendaController::class)->except(['show']);
+        Route::post('agenda/{agenda}/publish', [AgendaController::class, 'publish'])->name('agenda.publish');
+        Route::post('agenda/{agenda}/revisi', [AgendaController::class, 'requestRevision'])->name('agenda.revisi');
+        Route::resource('agenda', AgendaController::class)->except(['show']);
 
-    Route::get('persuratan', [SuratController::class, 'index'])->name('persuratan.index');
-    Route::get('persuratan/create', [SuratController::class, 'create'])->name('persuratan.create');
-    Route::post('persuratan', [SuratController::class, 'store'])->name('persuratan.store');
-    Route::get('persuratan/{surat}/edit', [SuratController::class, 'edit'])->name('persuratan.edit');
-    Route::put('persuratan/{surat}', [SuratController::class, 'update'])->name('persuratan.update');
-    Route::delete('persuratan/{surat}', [SuratController::class, 'destroy'])->name('persuratan.destroy');
-    Route::post('persuratan/{surat}/ajukan', [SuratController::class, 'submit'])->name('persuratan.submit');
-    Route::get('persuratan/{surat}/cetak', [SuratController::class, 'print'])->name('persuratan.print');
-    Route::get('persuratan/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('persuratan.reply.create');
-    Route::post('persuratan/{surat}/balasan', [SuratController::class, 'storeReply'])->name('persuratan.reply.store');
-    Route::get('persuratan/{surat}', [SuratController::class, 'show'])->name('persuratan.show');
-    Route::post('persuratan/{surat}/keputusan', [SuratController::class, 'decide'])->name('persuratan.keputusan');
-    Route::get('persuratan/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('persuratan.file');
-    Route::get('persuratan/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
-        ->whereNumber('message')->name('persuratan.pesan.file');
-    Route::post('persuratan/{surat}/pesan', [SuratController::class, 'reply'])
-        ->middleware('role:ketua_koni')->name('persuratan.pesan.store');
+        Route::get('persuratan', [SuratController::class, 'index'])->name('persuratan.index');
+        Route::get('persuratan/create', [SuratController::class, 'create'])->name('persuratan.create');
+        Route::post('persuratan', [SuratController::class, 'store'])->name('persuratan.store');
+        Route::get('persuratan/{surat}/edit', [SuratController::class, 'edit'])->name('persuratan.edit');
+        Route::put('persuratan/{surat}', [SuratController::class, 'update'])->name('persuratan.update');
+        Route::delete('persuratan/{surat}', [SuratController::class, 'destroy'])->name('persuratan.destroy');
+        Route::post('persuratan/{surat}/ajukan', [SuratController::class, 'submit'])->name('persuratan.submit');
+        Route::get('persuratan/{surat}/cetak', [SuratController::class, 'print'])->name('persuratan.print');
+        Route::get('persuratan/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('persuratan.reply.create');
+        Route::post('persuratan/{surat}/balasan', [SuratController::class, 'storeReply'])->name('persuratan.reply.store');
+        Route::get('persuratan/{surat}', [SuratController::class, 'show'])->name('persuratan.show');
+        Route::post('persuratan/{surat}/keputusan', [SuratController::class, 'decide'])->name('persuratan.keputusan');
+        Route::get('persuratan/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('persuratan.file');
+        Route::get('persuratan/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
+            ->whereNumber('message')->name('persuratan.pesan.file');
+        Route::post('persuratan/{surat}/pesan', [SuratController::class, 'reply'])
+            ->middleware('role:ketua_koni')->name('persuratan.pesan.store');
 
-    // Alias URL lama dipertahankan agar tautan yang sudah pernah digunakan tetap berfungsi.
-    Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
-    Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
-    Route::post('surat/{surat}/keputusan', [SuratController::class, 'decide'])->name('surat.keputusan');
-    Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
-    Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
-        ->whereNumber('message')->name('surat.pesan.file');
-    Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
+        // Alias URL lama dipertahankan agar tautan yang sudah pernah digunakan tetap berfungsi.
+        Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
+        Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
+        Route::post('surat/{surat}/keputusan', [SuratController::class, 'decide'])->name('surat.keputusan');
+        Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
+        Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
+            ->whereNumber('message')->name('surat.pesan.file');
+        Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
 
-    Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
-    Route::post('templates-surat', [TemplateSuratController::class, 'store'])->name('templates.store');
-    Route::put('templates-surat/{template}', [TemplateSuratController::class, 'update'])->name('templates.update');
-    Route::delete('templates-surat/{template}', [TemplateSuratController::class, 'destroy'])->name('templates.destroy');
-    Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
+        Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
+        Route::post('templates-surat', [TemplateSuratController::class, 'store'])->name('templates.store');
+        Route::put('templates-surat/{template}', [TemplateSuratController::class, 'update'])->name('templates.update');
+        Route::delete('templates-surat/{template}', [TemplateSuratController::class, 'destroy'])->name('templates.destroy');
+        Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
 
-    Route::get('publikasi/{publikasi}/media/{variant?}', [PublikasiController::class, 'media'])
-        ->whereIn('variant', ['media', 'thumbnail'])->name('publikasi.media');
-    Route::post('publikasi/{publikasi}/publish', [PublikasiController::class, 'publish'])->name('publikasi.publish');
-    Route::resource('publikasi', PublikasiController::class);
+        Route::get('publikasi/{publikasi}/media/{variant?}', [PublikasiController::class, 'media'])
+            ->whereIn('variant', ['media', 'thumbnail'])->name('publikasi.media');
+        Route::post('publikasi/{publikasi}/publish', [PublikasiController::class, 'publish'])->name('publikasi.publish');
+        Route::resource('publikasi', PublikasiController::class);
 
-    Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
-    Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
-        ->whereIn('jenis', ['cabor', 'prestasi'])
-        ->name('laporan.export');
+        Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
+        Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
+            ->whereIn('jenis', ['cabor', 'prestasi'])
+            ->name('laporan.export');
 
-    // Ketua dapat membaca rekap, sedangkan aksi pengelolaan dibatasi pada Admin KONI.
-    Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
-    Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
-    Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
-    Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
-    Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
+        // Ketua dapat membaca rekap, sedangkan aksi pengelolaan dibatasi pada Admin KONI.
+        Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
+        Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
+        Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
+        Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
+        Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
 
-    Route::get('absensi/jadwal-kerja',
-        [\App\Http\Controllers\Attendance\AttendanceScheduleController::class, 'work']
-    )->name('absensi.jadwal-kerja');
+        Route::get('absensi/jadwal-kerja',
+            [AttendanceScheduleController::class, 'work']
+        )->name('absensi.jadwal-kerja');
 
-    Route::put('absensi/jadwal-kerja',
-        [\App\Http\Controllers\Attendance\AttendanceScheduleController::class, 'updateWork']
-    )->name('absensi.jadwal-kerja.update');
+        Route::put('absensi/jadwal-kerja',
+            [AttendanceScheduleController::class, 'updateWork']
+        )->name('absensi.jadwal-kerja.update');
 
-    $registerInventoryRoutes('manage');
-});
+        $registerInventoryRoutes('manage');
+    });
 
 Route::middleware(['auth', 'role:admin_koni'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-    // Persetujuan perubahan biodata atlet dan pelatih.
-    Route::get('/pengajuan-biodata', [
-        \App\Http\Controllers\Admin\ProfileChangeRequestController::class,
-        'index'
-    ])->name('profile-changes.index');
+        // Persetujuan perubahan biodata atlet dan pelatih.
+        Route::get('/pengajuan-biodata', [
+            ProfileChangeRequestController::class,
+            'index',
+        ])->name('profile-changes.index');
 
-    Route::get('/pengajuan-biodata/{profileChangeRequest}', [
-        \App\Http\Controllers\Admin\ProfileChangeRequestController::class,
-        'show'
-    ])->whereNumber('profileChangeRequest')
-     ->name('profile-changes.show');
+        Route::get('/pengajuan-biodata/{profileChangeRequest}', [
+            ProfileChangeRequestController::class,
+            'show',
+        ])->whereNumber('profileChangeRequest')
+            ->name('profile-changes.show');
 
-    Route::post('/pengajuan-biodata/{profileChangeRequest}/keputusan', [
-        \App\Http\Controllers\Admin\ProfileChangeRequestController::class,
-        'decide'
-    ])->whereNumber('profileChangeRequest')
-     ->name('profile-changes.decide');
-    Route::get(
-        '/pengajuan-biodata/{profileChangeRequest}/dokumen/{field}',
-        [
-            \App\Http\Controllers\Admin\ProfileChangeRequestController::class,
-            'downloadDocument'
-        ]
-    )->whereNumber('profileChangeRequest')
-    ->where('field', '[a-zA-Z0-9_-]+')
-    ->name('profile-changes.document');
-    Route::resource('pengguna', \App\Http\Controllers\Admin\PenggunaController::class)->except(['show']);
-    Route::get('/pengaturan', [ProfilKoniController::class, 'edit'])->name('settings');
-    Route::get('/kesehatan-sistem', [SystemHealthController::class, 'index'])->name('system-health');
-    Route::put('/pengaturan', [ProfilKoniController::class, 'update'])->name('settings.update');
+        Route::post('/pengajuan-biodata/{profileChangeRequest}/keputusan', [
+            ProfileChangeRequestController::class,
+            'decide',
+        ])->whereNumber('profileChangeRequest')
+            ->name('profile-changes.decide');
+        Route::get(
+            '/pengajuan-biodata/{profileChangeRequest}/dokumen/{field}',
+            [
+                ProfileChangeRequestController::class,
+                'downloadDocument',
+            ]
+        )->whereNumber('profileChangeRequest')
+            ->where('field', '[a-zA-Z0-9_-]+')
+            ->name('profile-changes.document');
+        Route::resource('pengguna', PenggunaController::class)->except(['show']);
+        Route::get('/pengaturan', [ProfilKoniController::class, 'edit'])->name('settings');
+        Route::get('/kesehatan-sistem', [SystemHealthController::class, 'index'])->name('system-health');
+        Route::put('/pengaturan', [ProfilKoniController::class, 'update'])->name('settings.update');
 
-    Route::get('/master-data', [CustomFieldController::class, 'index'])->name('master-data.index');
-    Route::post('/master-data', [CustomFieldController::class, 'store'])->name('master-data.store');
-    Route::put('/master-data/{customField}', [CustomFieldController::class, 'update'])->whereNumber('customField')->name('master-data.update');
-    Route::delete('/master-data/{customField}', [CustomFieldController::class, 'destroy'])->whereNumber('customField')->name('master-data.destroy');
+        Route::get('/master-data', [CustomFieldController::class, 'index'])->name('master-data.index');
+        Route::post('/master-data', [CustomFieldController::class, 'store'])->name('master-data.store');
+        Route::put('/master-data/{customField}', [CustomFieldController::class, 'update'])->whereNumber('customField')->name('master-data.update');
+        Route::delete('/master-data/{customField}', [CustomFieldController::class, 'destroy'])->whereNumber('customField')->name('master-data.destroy');
 
-    Route::get('/tampilan-dashboard', [DashboardAppearanceController::class, 'edit'])->name('dashboard-appearance.edit');
-    Route::put('/tampilan-dashboard', [DashboardAppearanceController::class, 'update'])->name('dashboard-appearance.update');
+        Route::get('/tampilan-dashboard', [DashboardAppearanceController::class, 'edit'])->name('dashboard-appearance.edit');
+        Route::put('/tampilan-dashboard', [DashboardAppearanceController::class, 'update'])->name('dashboard-appearance.update');
 
-    Route::get('/tampilan-website', [\App\Http\Controllers\Admin\WebsiteAppearanceController::class, 'edit'])->name('website-appearance.edit');
-    Route::put('/tampilan-website', [\App\Http\Controllers\Admin\WebsiteAppearanceController::class, 'update'])->name('website-appearance.update');
-    Route::post('/tampilan-website/publish', [\App\Http\Controllers\Admin\WebsiteAppearanceController::class, 'publish'])->name('website-appearance.publish');
-    Route::get('/tampilan-website/preview/{page}', [\App\Http\Controllers\Admin\WebsiteAppearanceController::class, 'preview'])
-        ->whereIn('page', ['home', 'cabor', 'cabor_detail', 'struktur', 'agenda', 'agenda_detail', 'statistik', 'berita', 'berita_detail', 'dokumentasi', 'dokumentasi_detail'])
-        ->name('website-appearance.preview');
+        Route::get('/tampilan-website', [WebsiteAppearanceController::class, 'edit'])->name('website-appearance.edit');
+        Route::put('/tampilan-website', [WebsiteAppearanceController::class, 'update'])->name('website-appearance.update');
+        Route::post('/tampilan-website/publish', [WebsiteAppearanceController::class, 'publish'])->name('website-appearance.publish');
+        Route::get('/tampilan-website/preview/{page}', [WebsiteAppearanceController::class, 'preview'])
+            ->whereIn('page', ['home', 'cabor', 'cabor_detail', 'struktur', 'agenda', 'agenda_detail', 'statistik', 'berita', 'berita_detail', 'dokumentasi', 'dokumentasi_detail'])
+            ->name('website-appearance.preview');
 
-    Route::get('/absensi/create', [AttendanceSessionController::class, 'create'])->name('absensi.create');
-    Route::post('/absensi', [AttendanceSessionController::class, 'store'])->name('absensi.store');
-    Route::post('/absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
-});
+        Route::get('/absensi/create', [AttendanceSessionController::class, 'create'])->name('absensi.create');
+        Route::post('/absensi', [AttendanceSessionController::class, 'store'])->name('absensi.store');
+        Route::post('/absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
+    });
 
 Route::middleware(['auth', 'role:admin_koni|ketua_koni|sekretaris_koni|staff_koni|admin_cabor'])
     ->prefix('arsip-dokumen')
@@ -362,282 +389,282 @@ Route::middleware(['auth', 'role:sekretaris_koni'])
     ->prefix('sekretaris')
     ->name('sekretaris.')
     ->group(function () use ($registerInventoryRoutes) {
-    Route::get('riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
-    Route::get('cabor', [StaffPanelController::class, 'cabor'])->name('cabor.index');
-    Route::get('atlet', [StaffPanelController::class, 'atlet'])->name('atlet.index');
-    Route::get('pelatih', [StaffPanelController::class, 'pelatih'])->name('pelatih.index');
-    Route::get('pengurus', [StaffPanelController::class, 'pengurus'])->name('pengurus.index');
+        Route::get('riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('cabor', [StaffPanelController::class, 'cabor'])->name('cabor.index');
+        Route::get('atlet', [StaffPanelController::class, 'atlet'])->name('atlet.index');
+        Route::get('pelatih', [StaffPanelController::class, 'pelatih'])->name('pelatih.index');
+        Route::get('pengurus', [StaffPanelController::class, 'pengurus'])->name('pengurus.index');
 
-    Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
-    Route::get('surat/create', [SuratController::class, 'create'])->name('surat.create');
-    Route::post('surat', [SuratController::class, 'store'])->name('surat.store');
-    Route::get('surat/{surat}/edit', [SuratController::class, 'edit'])->name('surat.edit');
-    Route::put('surat/{surat}', [SuratController::class, 'update'])->name('surat.update');
-    Route::delete('surat/{surat}', [SuratController::class, 'destroy'])->name('surat.destroy');
-    Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
-    Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
-    Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
-    Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
-    Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
-    Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
-    Route::post('surat/{surat}/keputusan', [SuratController::class, 'decide'])->name('surat.keputusan');
-    Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
-    Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
-        ->whereNumber('message')->name('surat.pesan.file');
+        Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
+        Route::get('surat/create', [SuratController::class, 'create'])->name('surat.create');
+        Route::post('surat', [SuratController::class, 'store'])->name('surat.store');
+        Route::get('surat/{surat}/edit', [SuratController::class, 'edit'])->name('surat.edit');
+        Route::put('surat/{surat}', [SuratController::class, 'update'])->name('surat.update');
+        Route::delete('surat/{surat}', [SuratController::class, 'destroy'])->name('surat.destroy');
+        Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
+        Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
+        Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
+        Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
+        Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
+        Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
+        Route::post('surat/{surat}/keputusan', [SuratController::class, 'decide'])->name('surat.keputusan');
+        Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
+        Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
+            ->whereNumber('message')->name('surat.pesan.file');
 
-    Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
-    Route::post('templates-surat', [TemplateSuratController::class, 'store'])->name('templates.store');
-    Route::put('templates-surat/{template}', [TemplateSuratController::class, 'update'])->name('templates.update');
-    Route::delete('templates-surat/{template}', [TemplateSuratController::class, 'destroy'])->name('templates.destroy');
-    Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
+        Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
+        Route::post('templates-surat', [TemplateSuratController::class, 'store'])->name('templates.store');
+        Route::put('templates-surat/{template}', [TemplateSuratController::class, 'update'])->name('templates.update');
+        Route::delete('templates-surat/{template}', [TemplateSuratController::class, 'destroy'])->name('templates.destroy');
+        Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
 
-    Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
-    Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
-        ->whereIn('jenis', ['cabor', 'prestasi'])
-        ->name('laporan.export');
+        Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
+        Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
+            ->whereIn('jenis', ['cabor', 'prestasi'])
+            ->name('laporan.export');
 
-    Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
-    Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
-    Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
-    Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
-    Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
+        Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
+        Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
+        Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
+        Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
+        Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
 
-    $registerInventoryRoutes('read');
-});
+        $registerInventoryRoutes('read');
+    });
 
 Route::middleware([
-        'auth',
-        'role:admin_cabor',
-        'milik_cabor',
-    ])
+    'auth',
+    'role:admin_cabor',
+    'milik_cabor',
+])
     ->prefix('cabor')
     ->name('cabor.')
     ->group(function () use ($registerInventoryRoutes) {
 
-    Route::get('/riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('/riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
 
-    Route::get(
-        '/atlet',
-        [CaborPanelController::class, 'atlet']
-    )->name('atlet.index');
+        Route::get(
+            '/atlet',
+            [CaborPanelController::class, 'atlet']
+        )->name('atlet.index');
 
-    Route::get(
-        '/pelatih',
-        [CaborPanelController::class, 'pelatih']
-    )->name('pelatih.index');
+        Route::get(
+            '/pelatih',
+            [CaborPanelController::class, 'pelatih']
+        )->name('pelatih.index');
 
-    Route::get(
-        '/pengurus',
-        [\App\Http\Controllers\Cabor\PengurusController::class, 'index']
-    )->name('pengurus.index');
+        Route::get(
+            '/pengurus',
+            [PengurusController::class, 'index']
+        )->name('pengurus.index');
 
-    Route::resource(
-        'atlet',
-        \App\Http\Controllers\Cabor\AtletController::class
-    )->except(['index', 'show']);
+        Route::resource(
+            'atlet',
+            App\Http\Controllers\Cabor\AtletController::class
+        )->except(['index', 'show']);
 
-    Route::resource(
-        'pelatih',
-        \App\Http\Controllers\Cabor\PelatihController::class
-    )->except(['index', 'show']);
-   
-    Route::resource(
-        'pengurus',
-        \App\Http\Controllers\Cabor\PengurusController::class
-    )
-        ->except(['index', 'show'])
-        ->parameters([
-            'pengurus' => 'pengurus',
-        ]);
+        Route::resource(
+            'pelatih',
+            App\Http\Controllers\Cabor\PelatihController::class
+        )->except(['index', 'show']);
 
-    Route::post('agenda/{agenda}/ajukan', [AgendaController::class, 'submit'])->name('agenda.submit');
-    Route::resource('agenda', AgendaController::class)->except(['show']);
+        Route::resource(
+            'pengurus',
+            PengurusController::class
+        )
+            ->except(['index', 'show'])
+            ->parameters([
+                'pengurus' => 'pengurus',
+            ]);
 
-    Route::resource('surat', SuratController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
-    Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
-    Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
-    Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
-    Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
-    Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
-    Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
-    Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
-        ->whereNumber('message')->name('surat.pesan.file');
+        Route::post('agenda/{agenda}/ajukan', [AgendaController::class, 'submit'])->name('agenda.submit');
+        Route::resource('agenda', AgendaController::class)->except(['show']);
 
-    Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
-    Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
+        Route::resource('surat', SuratController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
+        Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
+        Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
+        Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
+        Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
+        Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
+        Route::post('surat/{surat}/pesan', [SuratController::class, 'reply'])->name('surat.pesan.store');
+        Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
+            ->whereNumber('message')->name('surat.pesan.file');
 
-    Route::get('prestasi', [CaborPrestasiController::class, 'index'])->name('prestasi.index');
-    Route::post('prestasi/{prestasi}/review', [CaborPrestasiController::class, 'review'])->name('prestasi.review');
-    Route::get('prestasi/{prestasi}/bukti', [CaborPrestasiController::class, 'download'])->name('prestasi.bukti');
+        Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
+        Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
 
-    Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
-    Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
-        ->whereIn('jenis', ['cabor', 'prestasi'])
-        ->name('laporan.export');
+        Route::get('prestasi', [CaborPrestasiController::class, 'index'])->name('prestasi.index');
+        Route::post('prestasi/{prestasi}/review', [CaborPrestasiController::class, 'review'])->name('prestasi.review');
+        Route::get('prestasi/{prestasi}/bukti', [CaborPrestasiController::class, 'download'])->name('prestasi.bukti');
 
-    Route::get('izin-latihan', [CaborIzinLatihanController::class, 'index'])->name('izin-latihan.index');
-    Route::post('izin-latihan/{izinLatihan}/keputusan', [CaborIzinLatihanController::class, 'decide'])->name('izin-latihan.keputusan');
-    Route::get('izin-latihan/{izinLatihan}/download', [CaborIzinLatihanController::class, 'download'])->name('izin-latihan.download');
+        Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
+        Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
+            ->whereIn('jenis', ['cabor', 'prestasi'])
+            ->name('laporan.export');
 
-    Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
-    Route::get('absensi/create', [AttendanceSessionController::class, 'create'])->name('absensi.create');
-    Route::post('absensi', [AttendanceSessionController::class, 'store'])->name('absensi.store');
-    Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
-    Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
-    Route::post('absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
-    Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
-    Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
+        Route::get('izin-latihan', [CaborIzinLatihanController::class, 'index'])->name('izin-latihan.index');
+        Route::post('izin-latihan/{izinLatihan}/keputusan', [CaborIzinLatihanController::class, 'decide'])->name('izin-latihan.keputusan');
+        Route::get('izin-latihan/{izinLatihan}/download', [CaborIzinLatihanController::class, 'download'])->name('izin-latihan.download');
 
-    Route::get('absensi/jadwal-latihan',
-        [\App\Http\Controllers\Attendance\AttendanceScheduleController::class, 'training']
-    )->name('absensi.jadwal-latihan');
+        Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
+        Route::get('absensi/create', [AttendanceSessionController::class, 'create'])->name('absensi.create');
+        Route::post('absensi', [AttendanceSessionController::class, 'store'])->name('absensi.store');
+        Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
+        Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
+        Route::post('absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
+        Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
+        Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
 
-    Route::put('absensi/jadwal-latihan',
-        [\App\Http\Controllers\Attendance\AttendanceScheduleController::class, 'updateTraining']
-    )->name('absensi.jadwal-latihan.update');
+        Route::get('absensi/jadwal-latihan',
+            [AttendanceScheduleController::class, 'training']
+        )->name('absensi.jadwal-latihan');
 
-    $registerInventoryRoutes('manage');
-});
+        Route::put('absensi/jadwal-latihan',
+            [AttendanceScheduleController::class, 'updateTraining']
+        )->name('absensi.jadwal-latihan.update');
+
+        $registerInventoryRoutes('manage');
+    });
 
 Route::middleware([
-        'auth',
-        'role:staff_koni',
-    ])
+    'auth',
+    'role:staff_koni',
+])
     ->prefix('staff')
     ->name('staff.')
     ->group(function () use ($registerInventoryRoutes) {
 
-    Route::get('/riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('/riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
 
-    Route::get(
-        '/cabor',
-        [StaffPanelController::class, 'cabor']
-    )->name('cabor.index');
+        Route::get(
+            '/cabor',
+            [StaffPanelController::class, 'cabor']
+        )->name('cabor.index');
 
-    Route::get(
-        '/atlet',
-        [StaffPanelController::class, 'atlet']
-    )->name('atlet.index');
+        Route::get(
+            '/atlet',
+            [StaffPanelController::class, 'atlet']
+        )->name('atlet.index');
 
-    Route::get(
-        '/pelatih',
-        [StaffPanelController::class, 'pelatih']
-    )->name('pelatih.index');
+        Route::get(
+            '/pelatih',
+            [StaffPanelController::class, 'pelatih']
+        )->name('pelatih.index');
 
-    Route::get(
-        '/pengurus',
-        [StaffPanelController::class, 'pengurus']
-    )->name('pengurus.index');
+        Route::get(
+            '/pengurus',
+            [StaffPanelController::class, 'pengurus']
+        )->name('pengurus.index');
 
-    Route::post('agenda/{agenda}/publish', [AgendaController::class, 'publish'])->name('agenda.publish');
-    Route::post('agenda/{agenda}/revisi', [AgendaController::class, 'requestRevision'])->name('agenda.revisi');
-    Route::resource('agenda', AgendaController::class)->except(['show']);
+        Route::post('agenda/{agenda}/publish', [AgendaController::class, 'publish'])->name('agenda.publish');
+        Route::post('agenda/{agenda}/revisi', [AgendaController::class, 'requestRevision'])->name('agenda.revisi');
+        Route::resource('agenda', AgendaController::class)->except(['show']);
 
-    Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
-    Route::get('surat/create', [SuratController::class, 'create'])->name('surat.create');
-    Route::post('surat', [SuratController::class, 'store'])->name('surat.store');
-    Route::get('surat/{surat}/edit', [SuratController::class, 'edit'])->name('surat.edit');
-    Route::put('surat/{surat}', [SuratController::class, 'update'])->name('surat.update');
-    Route::delete('surat/{surat}', [SuratController::class, 'destroy'])->name('surat.destroy');
-    Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
-    Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
-    Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
-    Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
-    Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
-    Route::post('surat/{surat}/revisi', [SuratController::class, 'requestRevision'])->name('surat.revisi');
-    Route::post('surat/{surat}/teruskan', [SuratController::class, 'forward'])->name('surat.teruskan');
-    Route::post('surat/{surat}/sampaikan', [SuratController::class, 'deliver'])->name('surat.sampaikan');
-    Route::post('surat/{surat}/pesan', [SuratController::class, 'sendDisposition'])->name('surat.pesan.store');
-    Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
-    Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
-        ->whereNumber('message')->name('surat.pesan.file');
+        Route::get('surat', [SuratController::class, 'index'])->name('surat.index');
+        Route::get('surat/create', [SuratController::class, 'create'])->name('surat.create');
+        Route::post('surat', [SuratController::class, 'store'])->name('surat.store');
+        Route::get('surat/{surat}/edit', [SuratController::class, 'edit'])->name('surat.edit');
+        Route::put('surat/{surat}', [SuratController::class, 'update'])->name('surat.update');
+        Route::delete('surat/{surat}', [SuratController::class, 'destroy'])->name('surat.destroy');
+        Route::post('surat/{surat}/ajukan', [SuratController::class, 'submit'])->name('surat.submit');
+        Route::get('surat/{surat}/cetak', [SuratController::class, 'print'])->name('surat.print');
+        Route::get('surat/{surat}/balasan/create', [SuratController::class, 'createReply'])->name('surat.reply.create');
+        Route::post('surat/{surat}/balasan', [SuratController::class, 'storeReply'])->name('surat.reply.store');
+        Route::get('surat/{surat}', [SuratController::class, 'show'])->name('surat.show');
+        Route::post('surat/{surat}/revisi', [SuratController::class, 'requestRevision'])->name('surat.revisi');
+        Route::post('surat/{surat}/teruskan', [SuratController::class, 'forward'])->name('surat.teruskan');
+        Route::post('surat/{surat}/sampaikan', [SuratController::class, 'deliver'])->name('surat.sampaikan');
+        Route::post('surat/{surat}/pesan', [SuratController::class, 'sendDisposition'])->name('surat.pesan.store');
+        Route::get('surat/{surat}/file/{jenis}', [SuratController::class, 'download'])->name('surat.file');
+        Route::get('surat/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
+            ->whereNumber('message')->name('surat.pesan.file');
 
-    Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
-    Route::post('templates-surat', [TemplateSuratController::class, 'store'])->name('templates.store');
-    Route::put('templates-surat/{template}', [TemplateSuratController::class, 'update'])->name('templates.update');
-    Route::delete('templates-surat/{template}', [TemplateSuratController::class, 'destroy'])->name('templates.destroy');
-    Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
+        Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
+        Route::post('templates-surat', [TemplateSuratController::class, 'store'])->name('templates.store');
+        Route::put('templates-surat/{template}', [TemplateSuratController::class, 'update'])->name('templates.update');
+        Route::delete('templates-surat/{template}', [TemplateSuratController::class, 'destroy'])->name('templates.destroy');
+        Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
 
-    Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
-    Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
-        ->whereIn('jenis', ['cabor', 'prestasi'])
-        ->name('laporan.export');
+        Route::get('laporan', [ReportController::class, 'index'])->name('laporan.index');
+        Route::get('laporan/export/{jenis}', [ReportController::class, 'export'])
+            ->whereIn('jenis', ['cabor', 'prestasi'])
+            ->name('laporan.export');
 
-    Route::get('publikasi/{publikasi}/media/{variant?}', [PublikasiController::class, 'media'])
-        ->whereIn('variant', ['media', 'thumbnail'])->name('publikasi.media');
-    Route::post('publikasi/{publikasi}/publish', [PublikasiController::class, 'publish'])->name('publikasi.publish');
-    Route::resource('publikasi', PublikasiController::class);
+        Route::get('publikasi/{publikasi}/media/{variant?}', [PublikasiController::class, 'media'])
+            ->whereIn('variant', ['media', 'thumbnail'])->name('publikasi.media');
+        Route::post('publikasi/{publikasi}/publish', [PublikasiController::class, 'publish'])->name('publikasi.publish');
+        Route::resource('publikasi', PublikasiController::class);
 
-    Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
-    Route::get('absensi/create', [AttendanceSessionController::class, 'create'])->name('absensi.create');
-    Route::post('absensi', [AttendanceSessionController::class, 'store'])->name('absensi.store');
-    Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
-    Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
-    Route::post('absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
-    Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
-    Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
+        Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
+        Route::get('absensi/create', [AttendanceSessionController::class, 'create'])->name('absensi.create');
+        Route::post('absensi', [AttendanceSessionController::class, 'store'])->name('absensi.store');
+        Route::get('absensi/{attendanceSession}/export', [AttendanceSessionController::class, 'export'])->whereNumber('attendanceSession')->name('absensi.export');
+        Route::get('absensi/{attendanceSession}/qr/download', [AttendanceSessionController::class, 'downloadQr'])->whereNumber('attendanceSession')->name('absensi.qr.download');
+        Route::post('absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
+        Route::get('absensi/record/{attendanceRecord}/selfie', [AttendanceSessionController::class, 'selfie'])->whereNumber('attendanceRecord')->name('absensi.selfie');
+        Route::get('absensi/{attendanceSession}', [AttendanceSessionController::class, 'show'])->whereNumber('attendanceSession')->name('absensi.show');
 
-    $registerInventoryRoutes('operate');
-});
+        $registerInventoryRoutes('operate');
+    });
 
 Route::middleware([
-        'auth',
-        'role:atlet',
-    ])
+    'auth',
+    'role:atlet',
+])
     ->prefix('atlet')
     ->name('atlet.')
     ->group(function () {
 
-    Route::get('/profil', [AtletPanelController::class, 'profil'])->name('profil');
-    Route::get('/profil/edit', [AtletPanelController::class, 'editProfil'])->name('profil.edit');
-    Route::put('/profil', [AtletPanelController::class, 'updateProfil'])->name('profil.update');
-    Route::get(
-        '/profil/dokumen/{field}',
-        [AtletPanelController::class, 'downloadCustomDocument']
-    )->name('profil.document');
+        Route::get('/profil', [AtletPanelController::class, 'profil'])->name('profil');
+        Route::get('/profil/edit', [AtletPanelController::class, 'editProfil'])->name('profil.edit');
+        Route::put('/profil', [AtletPanelController::class, 'updateProfil'])->name('profil.update');
+        Route::get(
+            '/profil/dokumen/{field}',
+            [AtletPanelController::class, 'downloadCustomDocument']
+        )->name('profil.document');
 
-    Route::resource('prestasi', PortalPrestasiController::class)->except(['show']);
-    Route::get('prestasi/{prestasi}/bukti', [PortalPrestasiController::class, 'download'])->name('prestasi.bukti');
+        Route::resource('prestasi', PortalPrestasiController::class)->except(['show']);
+        Route::get('prestasi/{prestasi}/bukti', [PortalPrestasiController::class, 'download'])->name('prestasi.bukti');
 
-    Route::get('izin-latihan', [IzinLatihanController::class, 'index'])->name('izin-latihan.index');
-    Route::post('izin-latihan', [IzinLatihanController::class, 'store'])->name('izin-latihan.store');
-    Route::get('izin-latihan/{izinLatihan}/download', [IzinLatihanController::class, 'download'])->name('izin-latihan.download');
-    Route::delete('izin-latihan/{izinLatihan}', [IzinLatihanController::class, 'destroy'])->name('izin-latihan.destroy');
+        Route::get('izin-latihan', [IzinLatihanController::class, 'index'])->name('izin-latihan.index');
+        Route::post('izin-latihan', [IzinLatihanController::class, 'store'])->name('izin-latihan.store');
+        Route::get('izin-latihan/{izinLatihan}/download', [IzinLatihanController::class, 'download'])->name('izin-latihan.download');
+        Route::delete('izin-latihan/{izinLatihan}', [IzinLatihanController::class, 'destroy'])->name('izin-latihan.destroy');
 
-    Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
-    Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
+        Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
+        Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
 
-    Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
+        Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
 
-});
+    });
 
 Route::middleware([
-        'auth',
-        'role:pelatih',
-    ])
+    'auth',
+    'role:pelatih',
+])
     ->prefix('pelatih')
     ->name('pelatih.')
     ->group(function () {
 
-    Route::get('/profil', [PelatihPanelController::class, 'profil'])->name('profil');
-    Route::get('/profil/edit', [PelatihPanelController::class, 'editProfil'])->name('profil.edit');
-    Route::put('/profil', [PelatihPanelController::class, 'updateProfil'])->name('profil.update');
-    Route::get(
-        '/profil/dokumen/{field}',
-        [PelatihPanelController::class, 'downloadCustomDocument']
-    )->name('profil.document');
+        Route::get('/profil', [PelatihPanelController::class, 'profil'])->name('profil');
+        Route::get('/profil/edit', [PelatihPanelController::class, 'editProfil'])->name('profil.edit');
+        Route::put('/profil', [PelatihPanelController::class, 'updateProfil'])->name('profil.update');
+        Route::get(
+            '/profil/dokumen/{field}',
+            [PelatihPanelController::class, 'downloadCustomDocument']
+        )->name('profil.document');
 
-    Route::resource('prestasi', PortalPrestasiController::class)->except(['show']);
-    Route::get('prestasi/{prestasi}/bukti', [PortalPrestasiController::class, 'download'])->name('prestasi.bukti');
+        Route::resource('prestasi', PortalPrestasiController::class)->except(['show']);
+        Route::get('prestasi/{prestasi}/bukti', [PortalPrestasiController::class, 'download'])->name('prestasi.bukti');
 
-    Route::get('izin-latihan', [IzinLatihanController::class, 'index'])->name('izin-latihan.index');
-    Route::post('izin-latihan', [IzinLatihanController::class, 'store'])->name('izin-latihan.store');
-    Route::get('izin-latihan/{izinLatihan}/download', [IzinLatihanController::class, 'download'])->name('izin-latihan.download');
-    Route::delete('izin-latihan/{izinLatihan}', [IzinLatihanController::class, 'destroy'])->name('izin-latihan.destroy');
+        Route::get('izin-latihan', [IzinLatihanController::class, 'index'])->name('izin-latihan.index');
+        Route::post('izin-latihan', [IzinLatihanController::class, 'store'])->name('izin-latihan.store');
+        Route::get('izin-latihan/{izinLatihan}/download', [IzinLatihanController::class, 'download'])->name('izin-latihan.download');
+        Route::delete('izin-latihan/{izinLatihan}', [IzinLatihanController::class, 'destroy'])->name('izin-latihan.destroy');
 
-    Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
-    Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
+        Route::get('templates-surat', [TemplateSuratController::class, 'index'])->name('templates.index');
+        Route::get('templates-surat/{template}/download', [TemplateSuratController::class, 'download'])->name('templates.download');
 
-    Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
+        Route::get('absensi', [AttendanceSessionController::class, 'index'])->name('absensi.index');
 
-});
+    });

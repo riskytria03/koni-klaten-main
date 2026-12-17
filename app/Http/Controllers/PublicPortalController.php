@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agenda;
 use App\Models\Atlet;
 use App\Models\CabangOlahraga;
+use App\Models\InformasiBeranda;
 use App\Models\Pelatih;
 use App\Models\Pengurus;
 use App\Models\Prestasi;
@@ -18,6 +19,25 @@ class PublicPortalController extends Controller
 {
     public function home(): View
     {
+        $today = now()->startOfDay();
+        $weeklySchedules = InformasiBeranda::query()
+            ->published()
+            ->where('jenis', InformasiBeranda::TYPE_JADWAL_LATIHAN)
+            ->whereDate('tanggal_mulai', '<=', $today->copy()->addDays(7))
+            ->whereDate('tanggal_selesai', '>=', $today->toDateString())
+            ->orderBy('tanggal_mulai')
+            ->limit(6)
+            ->get();
+
+        $venueBookings = InformasiBeranda::query()
+            ->published()
+            ->where('jenis', InformasiBeranda::TYPE_PEMINJAMAN_TEMPAT)
+            ->whereDate('tanggal_mulai', '<=', $today->copy()->addMonthNoOverflow()->toDateString())
+            ->whereDate('tanggal_selesai', '>=', $today->toDateString())
+            ->orderBy('tanggal_mulai')
+            ->limit(6)
+            ->get();
+
         $upcomingAgendas = Agenda::query()
             ->published()
             ->with('cabangOlahraga')
@@ -90,7 +110,7 @@ class PublicPortalController extends Controller
 
         $profilKoni = ProfilKoni::query()->first();
 
-        return view('public.home', compact('cabors', 'pengurusKoni', 'statistics', 'upcomingAgendas', 'featuredPrestasis', 'latestBerita', 'latestDokumentasi', 'profilKoni'));
+        return view('public.home', compact('cabors', 'pengurusKoni', 'statistics', 'upcomingAgendas', 'featuredPrestasis', 'latestBerita', 'latestDokumentasi', 'profilKoni', 'weeklySchedules', 'venueBookings'));
     }
 
     public function caborIndex(Request $request): View

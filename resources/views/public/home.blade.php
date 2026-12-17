@@ -176,6 +176,59 @@
     </section>
 @endif
 
+<section class="website-managed-section website-section-surface scroll-mt-24 bg-[#FAFAFB] py-16" style="order: 68">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mb-8">
+            <h2 class="website-section-title text-2xl font-black sm:text-3xl">Jadwal Penggunaan Tempat Latihan & Peminjaman Tempat</h2>
+            <p class="website-section-description mt-2 text-sm leading-6">Informasi penggunaan tempat latihan Saroga dan peminjaman fasilitas KONI yang sedang berlaku.</p>
+        </div>
+        <div class="grid gap-6 lg:grid-cols-2">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-lg font-black text-slate-900">Jadwal Penggunaan Tempat Latihan</h3>
+                <div class="mt-4 space-y-3">
+                    @forelse($weeklySchedules as $schedule)
+                        <article class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <h4 class="font-bold text-slate-900">{{ $schedule->judul }}</h4>
+                                <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-[#D71920]">{{ $schedule->lokasi }}</span>
+                            </div>
+                            <p class="mt-2 text-sm text-slate-600">
+                                {{ $schedule->tanggal_mulai?->translatedFormat('d M') }}–{{ $schedule->tanggal_selesai?->translatedFormat('d M Y') }}
+                                · {{ collect($schedule->hari_latihan ?? [])->map(fn ($day) => \App\Models\InformasiBeranda::HARI_OPTIONS[$day] ?? $day)->join(', ') }}
+                            </p>
+                            <p class="mt-1 text-sm font-semibold text-slate-700">{{ substr((string) $schedule->waktu_mulai, 0, 5) }}–{{ substr((string) $schedule->waktu_selesai, 0, 5) }}</p>
+                            @if($schedule->deskripsi)<p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-500">{{ $schedule->deskripsi }}</p>@endif
+                        </article>
+                    @empty
+                        <p class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Jadwal latihan belum tersedia.</p>
+                    @endforelse
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-lg font-black text-slate-900">Peminjaman Tempat</h3>
+                <div class="mt-4 space-y-3">
+                    @forelse($venueBookings as $booking)
+                        <article class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <h4 class="font-bold text-slate-900">{{ $booking->judul }}</h4>
+                                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{{ $booking->lokasi }}</span>
+                            </div>
+                            <p class="mt-2 text-sm text-slate-600">
+                                {{ $booking->tanggal_mulai?->translatedFormat('d M Y') }}–{{ $booking->tanggal_selesai?->translatedFormat('d M Y') }}
+                                @if($booking->waktu_mulai) · {{ substr((string) $booking->waktu_mulai, 0, 5) }}@if($booking->waktu_selesai)–{{ substr((string) $booking->waktu_selesai, 0, 5) }}@endif @endif
+                            </p>
+                            @if($booking->deskripsi)<p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-500">{{ $booking->deskripsi }}</p>@endif
+                        </article>
+                    @empty
+                        <p class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Belum ada informasi peminjaman tempat.</p>
+                    @endforelse
+                </div>
+            </section>
+        </div>
+    </div>
+</section>
+
 @if($copy['agenda_preview']['visible'] ?? true)
     @php($agendaCopy = $copy['agenda_preview'])
     <section class="website-managed-section website-section-surface bg-white py-20" style="order: {{ $agendaCopy['order'] ?? 70 }}">

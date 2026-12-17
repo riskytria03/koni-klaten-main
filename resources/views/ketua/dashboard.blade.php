@@ -6,6 +6,7 @@
 @section('content')
 <div class="space-y-6">
     <section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#8f0010] to-[#E60012] p-6 text-white shadow-lg sm:p-8">
+        @include('partials.dashboard-background')
         <div class="relative z-10 max-w-3xl">
             <p class="text-xs font-bold tracking-[0.2em] text-yellow-300">PIMPINAN KONI KABUPATEN KLATEN</p>
             <h2 class="mt-3 text-2xl font-black sm:text-3xl">Selamat datang, {{ auth()->user()->name }}.</h2>

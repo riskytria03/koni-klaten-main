@@ -9,6 +9,7 @@ class DashboardSetting extends Model
 {
     protected $fillable = [
         'backdrop_path',
+        'dashboard_backdrops',
         'overlay_opacity',
         'background_position',
         'updated_by',
@@ -17,6 +18,7 @@ class DashboardSetting extends Model
     protected function casts(): array
     {
         return [
+            'dashboard_backdrops' => 'array',
             'overlay_opacity' => 'integer',
         ];
     }
@@ -35,5 +37,30 @@ class DashboardSetting extends Model
                 'background_position' => 'center',
             ],
         );
+    }
+
+    public static function dashboardOptions(): array
+    {
+        return [
+            'admin_koni' => 'Admin Master KONI',
+            'ketua_koni' => 'Ketua KONI',
+            'sekretaris_koni' => 'Sekretaris KONI',
+            'staff_koni' => 'Staff KONI',
+            'admin_cabor' => 'Admin Cabang Olahraga',
+            'atlet' => 'Atlet',
+            'pelatih' => 'Pelatih',
+            'atlet_pelatih' => 'Atlet dan Pelatih',
+        ];
+    }
+
+    public function backdropPathFor(string $dashboard): ?string
+    {
+        if ($dashboard === 'admin_koni') {
+            return $this->backdrop_path;
+        }
+
+        $path = $this->dashboard_backdrops[$dashboard] ?? null;
+
+        return is_string($path) && $path !== '' ? $path : null;
     }
 }

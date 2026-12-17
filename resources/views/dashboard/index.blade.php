@@ -30,8 +30,10 @@
 
     <main class="mx-auto max-w-7xl px-6 py-12">
 
-        <div class="rounded-2xl bg-white p-8 shadow-sm">
-            <p class="text-sm font-semibold uppercase tracking-widest text-red-600">
+        <section class="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#A90010] to-[#E60012] p-8 text-white shadow-sm">
+            @include('partials.dashboard-background')
+            <div class="relative z-10">
+            <p class="text-sm font-semibold uppercase tracking-widest text-yellow-300">
                 Dashboard Pengguna
             </p>
 
@@ -48,7 +50,8 @@
                 Role:
                 {{ auth()->user()->getRoleNames()->implode(', ') }}
             </div>
-        </div>
+            </div>
+        </section>
 
     </main>
 
