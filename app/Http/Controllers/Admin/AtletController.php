@@ -7,12 +7,12 @@ use App\Models\Atlet;
 use App\Models\CabangOlahraga;
 use App\Support\AccountProvisioner;
 use App\Support\CustomFields\CustomFieldManager;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
-use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Throwable;
 
 class AtletController extends Controller
@@ -74,7 +74,6 @@ class AtletController extends Controller
         ));
     }
 
-
     /**
      * Form tambah atlet.
      */
@@ -85,12 +84,11 @@ class AtletController extends Controller
             ->get();
 
         return view('admin.atlet.create', [
-            'atlet' => new Atlet(),
+            'atlet' => new Atlet,
             'cabors' => $cabors,
             'customFields' => app(CustomFieldManager::class)->activeFields('atlet'),
         ]);
     }
-
 
     /**
      * Simpan atlet baru.
@@ -108,7 +106,7 @@ class AtletController extends Controller
             'nik' => ['required', 'regex:/^[0-9]{16}$/', Rule::unique('atlets', 'nik')],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
-            'tanggal_lahir' => ['nullable', 'date', 'before_or_equal:today'],
+            'tanggal_lahir' => ['required', 'date', 'before_or_equal:today'],
             'alamat' => ['nullable', 'string', 'max:2000'],
             'no_telepon' => ['nullable', 'string', 'max:30'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
@@ -135,6 +133,7 @@ class AtletController extends Controller
                     'atlet',
                     null,
                     $atlet->status === 'aktif',
+                    $atlet->tanggal_lahir->format('dmY'),
                 );
 
                 $atlet->user()->associate($user);
@@ -149,7 +148,7 @@ class AtletController extends Controller
 
         return redirect()
             ->route('admin.atlet.index')
-            ->with('success', 'Data atlet dan akun login berhasil dibuat. Login: '.$validated['email'].'. Password awal: '.config('account_defaults.passwords.atlet').'.');
+            ->with('success', 'Data dan akun atlet berhasil dibuat. Gunakan NIK dan tanggal lahir (DDMMYYYY) untuk login pertama, lalu ganti password.');
     }
 
     /**
@@ -165,7 +164,6 @@ class AtletController extends Controller
             'customFields' => app(CustomFieldManager::class)->activeFields('atlet'),
         ]);
     }
-
 
     /**
      * Update data atlet.
@@ -186,10 +184,10 @@ class AtletController extends Controller
         $validated = $request->validate(array_merge([
             'cabang_olahraga_id' => ['required', 'integer', 'exists:cabang_olahraga,id'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
-            'nik' => ['nullable', 'regex:/^[0-9]{16}$/', $nikUnique],
+            'nik' => [$hadAccount ? 'nullable' : 'required', 'regex:/^[0-9]{16}$/', $nikUnique],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
-            'tanggal_lahir' => ['nullable', 'date', 'before_or_equal:today'],
+            'tanggal_lahir' => [$hadAccount ? 'nullable' : 'required', 'date', 'before_or_equal:today'],
             'alamat' => ['nullable', 'string', 'max:2000'],
             'no_telepon' => ['nullable', 'string', 'max:30'],
             'email' => [
@@ -230,6 +228,7 @@ class AtletController extends Controller
                         'atlet',
                         null,
                         $atlet->status === 'aktif',
+                        $atlet->tanggal_lahir->format('dmY'),
                     );
                     $atlet->user()->associate($user);
                     $atlet->save();
@@ -248,7 +247,7 @@ class AtletController extends Controller
 
         $successMessage = $hadAccount
             ? 'Data atlet dan akun login berhasil diperbarui.'
-            : 'Data atlet dan akun login berhasil dibuat. Login: '.$validated['email'].'. Password awal: '.config('account_defaults.passwords.atlet').'.';
+            : 'Data dan akun atlet berhasil dibuat. Gunakan NIK dan tanggal lahir (DDMMYYYY) untuk login pertama, lalu ganti password.';
 
         return redirect()
             ->route('admin.atlet.index')

@@ -9,6 +9,7 @@
 </head>
 <body class="min-h-screen bg-slate-100 px-4 py-8 text-gray-900">
     <main class="mx-auto max-w-xl space-y-5">
+        @include('partials.back-to-previous')
         <header class="rounded-2xl bg-gradient-to-r from-[#8F0010] to-[#E60012] p-6 text-white shadow-lg">
             <p class="text-xs font-bold uppercase tracking-[0.2em] text-yellow-200">KONI Kabupaten Klaten</p>
             <h1 class="mt-3 text-2xl font-black">{{ $session->title }}</h1>

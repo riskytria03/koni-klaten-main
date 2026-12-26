@@ -8,9 +8,9 @@ use App\Support\CustomFields\CustomFieldManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
@@ -36,6 +36,8 @@ abstract class CaborProfileController extends Controller
             $emailUnique->ignore($item->user_id);
         }
 
+        $requiresAthleteCredentials = $this->jenis() === 'atlet' && ! $item?->user_id;
+
         return array_merge([
             'nama_lengkap' => [
                 'required', 'string', 'max:150',
@@ -47,8 +49,15 @@ abstract class CaborProfileController extends Controller
                 'nullable', 'string', 'max:100',
             ],
             'tanggal_lahir' => [
-                'nullable', 'date', 'before_or_equal:today',
+                $requiresAthleteCredentials ? 'required' : 'nullable', 'date', 'before_or_equal:today',
             ],
+            ...($this->jenis() === 'atlet' ? [
+                'nik' => [
+                    $requiresAthleteCredentials ? 'required' : 'nullable',
+                    'regex:/^[0-9]{16}$/',
+                    Rule::unique('atlets', 'nik')->ignore($item?->id),
+                ],
+            ] : []),
             'alamat' => [
                 'nullable', 'string', 'max:2000',
             ],
@@ -107,7 +116,7 @@ abstract class CaborProfileController extends Controller
 
         return view('cabor.form', [
             'cabor' => $request->user()->cabangOlahraga,
-            'item' => new $class(),
+            'item' => new $class,
             'jenis' => $this->jenis(),
             'customFields' => app(CustomFieldManager::class)->activeFields($this->jenis()),
         ]);
@@ -149,6 +158,7 @@ abstract class CaborProfileController extends Controller
                     $this->jenis(),
                     null,
                     $item->status === 'aktif',
+                    $this->jenis() === 'atlet' ? $item->tanggal_lahir->format('dmY') : null,
                 );
 
                 $item->user()->associate($user);
@@ -163,11 +173,13 @@ abstract class CaborProfileController extends Controller
         }
 
         $role = $this->jenis();
-        $password = config("account_defaults.passwords.{$role}");
+        $message = $role === 'atlet'
+            ? 'Data dan akun atlet berhasil dibuat. Gunakan NIK dan tanggal lahir (DDMMYYYY) untuk login pertama, lalu ganti password.'
+            : 'Data '.$role.' dan akun login berhasil dibuat. Login: '.$data['email'].'. Password awal: '.config("account_defaults.passwords.{$role}").'.';
 
         return redirect()
             ->route($this->indexRoute())
-            ->with('success', 'Data '.$role.' dan akun login berhasil dibuat. Login: '.$data['email'].'. Password awal: '.$password.'.');
+            ->with('success', $message);
     }
 
     public function edit(
@@ -236,6 +248,7 @@ abstract class CaborProfileController extends Controller
                         $this->jenis(),
                         null,
                         $item->status === 'aktif',
+                        $this->jenis() === 'atlet' ? $item->tanggal_lahir->format('dmY') : null,
                     );
 
                     $item->user()->associate($user);
@@ -258,7 +271,9 @@ abstract class CaborProfileController extends Controller
         $role = $this->jenis();
         $successMessage = $hadAccount
             ? 'Data dan akun login berhasil diperbarui.'
-            : 'Data dan akun login berhasil dibuat. Login: '.$data['email'].'. Password awal: '.config("account_defaults.passwords.{$role}").'.';
+            : ($role === 'atlet'
+                ? 'Data dan akun atlet berhasil dibuat. Gunakan NIK dan tanggal lahir (DDMMYYYY) untuk login pertama, lalu ganti password.'
+                : 'Data dan akun login berhasil dibuat. Login: '.$data['email'].'. Password awal: '.config("account_defaults.passwords.{$role}").'.');
 
         return redirect()
             ->route($this->indexRoute())

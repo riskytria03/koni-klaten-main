@@ -8,6 +8,39 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+[data-dashboard-theme="dark"] body.dashboard-theme {
+    color: #e5e7eb;
+    background-color: #111827;
+    color-scheme: dark;
+}
+
+[data-dashboard-theme="dark"] .dashboard-theme header.bg-white,
+[data-dashboard-theme="dark"] .dashboard-theme :is(header, main) :is(.bg-white, .bg-gray-50, .bg-gray-100, .bg-slate-50, .bg-slate-100) {
+    background-color: #1f2937;
+}
+
+[data-dashboard-theme="dark"] .dashboard-theme :is(header, main) :is(.text-gray-900, .text-gray-800, .text-gray-700, .text-slate-900, .text-slate-800, .text-slate-700) {
+    color: #f3f4f6;
+}
+
+[data-dashboard-theme="dark"] .dashboard-theme :is(header, main) :is(.text-gray-600, .text-gray-500, .text-slate-600, .text-slate-500) {
+    color: #cbd5e1;
+}
+
+[data-dashboard-theme="dark"] .dashboard-theme :is(header, main) :is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-200, .border-slate-300) {
+    border-color: #4b5563;
+}
+
+[data-dashboard-theme="dark"] .dashboard-theme :is(header, main) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+    color: #f3f4f6;
+    background-color: #111827;
+    border-color: #4b5563;
+}
+
+[data-dashboard-theme="dark"] .dashboard-theme :is(header, main) :is(a, button).bg-white[class*="text-[#"] {
+    background-color: #fff;
+}
+
 /* Aksesibilitas dan navigasi keyboard untuk seluruh portal KONI Klaten. */
 .koni-skip-link {
     position: fixed;

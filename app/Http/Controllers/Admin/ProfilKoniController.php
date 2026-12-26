@@ -33,9 +33,11 @@ class ProfilKoniController extends Controller
             'telepon' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:255'],
             'website' => ['nullable', 'url', 'max:255'],
-            'instagram' => ['nullable', 'url', 'max:255'],
+            'instagram' => ['nullable', 'url:http,https', 'max:255'],
+            'whatsapp' => ['nullable', 'url:http,https', 'max:255'],
+            'tiktok' => ['nullable', 'url:http,https', 'max:255'],
             'facebook' => ['nullable', 'url', 'max:255'],
-            'youtube' => ['nullable', 'url', 'max:255'],
+            'youtube' => ['nullable', 'url:http,https', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
             'remove_logo' => ['nullable', 'boolean'],
         ]);
@@ -48,7 +50,7 @@ class ProfilKoniController extends Controller
         $oldPath = null;
         if ($logo) {
             $newPath = $logo->store('profil-koni', 'public');
-            if (!$newPath) {
+            if (! $newPath) {
                 return back()->withInput()->withErrors(['logo' => 'Logo gagal disimpan. Silakan coba kembali.']);
             }
 

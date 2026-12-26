@@ -14,6 +14,7 @@
         .code { margin: 26px 0 8px; color: #d71920; font-size: clamp(42px, 10vw, 64px); font-weight: 900; line-height: 1; }
         h1 { margin: 0; font-size: clamp(22px, 5vw, 30px); font-weight: 800; }
         p { margin: 14px 0 26px; color: #64748b; font-size: 15px; line-height: 1.7; }
+        .back-to-previous { margin-bottom: 20px; }
         a { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: 12px; background: #d71920; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none; }
         a:hover { background: #b9151b; }
         .foot { margin-top: 28px; color: #94a3b8; font-size: 11px; }
@@ -21,6 +22,7 @@
 </head>
 <body>
     <main>
+        @include('partials.back-to-previous')
         <div class="brand" aria-label="KONI Klaten">K</div>
         <div class="code">@yield('code')</div>
         <h1>@yield('heading')</h1>

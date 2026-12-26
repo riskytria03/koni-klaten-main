@@ -95,6 +95,96 @@ class DocumentArchiveTest extends TestCase
             ->assertDownload('rapat.pdf');
     }
 
+    public function test_document_can_be_uploaded_while_creating_a_new_folder(): void
+    {
+        Storage::fake('local');
+        $user = $this->userWithRole('admin_koni');
+
+        $this->actingAs($user)
+            ->post(route('arsip-dokumen.documents.store'), [
+                'folder_id' => '__new',
+                'new_folder_name' => 'Keputusan Rapat',
+                'description' => 'Dokumen hasil rapat',
+                'file' => UploadedFile::fake()->create('keputusan.pdf', 32, 'application/pdf'),
+            ])
+            ->assertSessionHas('success', 'Dokumen berhasil disimpan.');
+
+        $folder = DocumentFolder::query()->where('name', 'Keputusan Rapat')->firstOrFail();
+        $document = StoredDocument::query()->firstOrFail();
+
+        $this->assertSame($folder->id, $document->folder_id);
+        Storage::disk('local')->assertExists($document->file_path);
+    }
+
+    public function test_internal_user_can_preview_pdf_and_image_inline(): void
+    {
+        Storage::fake('local');
+        $user = $this->userWithRole('staff_koni');
+        $folder = DocumentFolder::query()->create(['name' => 'Arsip', 'created_by' => $user->id]);
+        $files = [
+            ['rapat.pdf', 'application/pdf', "%PDF-1.4\n%%EOF"],
+            ['foto.png', 'image/png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')],
+        ];
+
+        foreach ($files as [$name, $mime, $contents]) {
+            $path = 'arsip-dokumen/'.$name;
+            Storage::disk('local')->put($path, $contents);
+            $document = StoredDocument::query()->create([
+                'folder_id' => $folder->id,
+                'uploaded_by' => $user->id,
+                'original_name' => $name,
+                'file_path' => $path,
+                'mime_type' => $mime,
+                'file_size' => strlen($contents),
+            ]);
+
+            $this->actingAs($user)->get(route('arsip-dokumen.documents.preview', $document))
+                ->assertOk()
+                ->assertHeader('Content-Type', $mime)
+                ->assertHeader('Content-Disposition', 'inline; filename='.$name)
+                ->assertHeader('Cache-Control', 'no-store, private');
+        }
+    }
+
+    public function test_preview_rejects_non_previewable_content_even_if_record_claims_pdf(): void
+    {
+        Storage::fake('local');
+        $user = $this->userWithRole('admin_koni');
+        $folder = DocumentFolder::query()->create(['name' => 'Arsip', 'created_by' => $user->id]);
+        Storage::disk('local')->put('arsip-dokumen/file.pdf', '<html>not a PDF</html>');
+        $document = StoredDocument::query()->create([
+            'folder_id' => $folder->id,
+            'uploaded_by' => $user->id,
+            'original_name' => 'file.pdf',
+            'file_path' => 'arsip-dokumen/file.pdf',
+            'mime_type' => 'application/pdf',
+            'file_size' => 22,
+        ]);
+
+        $this->actingAs($user)->get(route('arsip-dokumen.documents.preview', $document))
+            ->assertStatus(415);
+    }
+
+    public function test_preview_requires_an_internal_role_and_an_existing_file(): void
+    {
+        Storage::fake('local');
+        $admin = $this->userWithRole('admin_koni');
+        $folder = DocumentFolder::query()->create(['name' => 'Arsip', 'created_by' => $admin->id]);
+        $document = StoredDocument::query()->create([
+            'folder_id' => $folder->id,
+            'uploaded_by' => $admin->id,
+            'original_name' => 'hilang.pdf',
+            'file_path' => 'arsip-dokumen/hilang.pdf',
+            'mime_type' => 'application/pdf',
+            'file_size' => 100,
+        ]);
+        $url = route('arsip-dokumen.documents.preview', $document);
+
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($this->userWithRole('atlet'))->get($url)->assertForbidden();
+        $this->actingAs($admin)->get($url)->assertNotFound();
+    }
+
     public function test_search_and_folder_filter_only_show_matching_documents_and_escape_descriptions(): void
     {
         $user = $this->userWithRole('admin_koni');

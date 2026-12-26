@@ -67,6 +67,19 @@
     </section>
 @endif
 
+@if($profilKoni?->instagram || $profilKoni?->whatsapp || $profilKoni?->tiktok || $profilKoni?->youtube)
+    <section class="website-managed-section website-section-surface border-b border-slate-200" style="order: 15" aria-label="Media sosial KONI">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-6 sm:px-6 lg:px-8">
+            <h2 class="website-section-title mr-2 text-sm font-black">Ikuti KONI Klaten</h2>
+            @foreach (['Instagram' => $profilKoni?->instagram, 'WhatsApp' => $profilKoni?->whatsapp, 'TikTok' => $profilKoni?->tiktok, 'YouTube' => $profilKoni?->youtube] as $label => $url)
+                @if($url)
+                    <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="website-page-accent rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold transition hover:bg-slate-100">{{ $label }}</a>
+                @endif
+            @endforeach
+        </div>
+    </section>
+@endif
+
 @if($copy['stats']['visible'] ?? true)
     @php($statsCopy = $copy['stats'])
     <section class="website-managed-section website-section-surface border-b border-slate-200" style="order: {{ $statsCopy['order'] ?? 20 }}">

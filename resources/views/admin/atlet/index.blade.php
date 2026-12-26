@@ -210,6 +210,12 @@
                                             {{ $atlet->email ?: 'Email belum tersedia' }}
                                         </p>
 
+                                        @if(!$atlet->nik || !$atlet->tanggal_lahir || !$atlet->email)
+                                            <p class="mt-1 text-xs font-bold text-amber-700">Lengkapi NIK, tanggal lahir, dan email.</p>
+                                        @elseif(!$atlet->user_id)
+                                            <p class="mt-1 text-xs font-bold text-amber-700">Akun dibuat saat login pertama; periksa jika email sudah dipakai akun lain.</p>
+                                        @endif
+
                                     </div>
 
                                 </div>

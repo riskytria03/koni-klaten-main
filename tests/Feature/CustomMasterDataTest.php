@@ -51,6 +51,7 @@ class CustomMasterDataTest extends TestCase
             'nama_lengkap' => 'Atlet Dinamis',
             'nik' => '3301000000000001',
             'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
             'email' => 'atlet-dinamis@example.test',
             'status' => 'aktif',
             'custom_data' => [

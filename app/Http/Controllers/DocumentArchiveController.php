@@ -22,11 +22,11 @@ class DocumentArchiveController extends Controller
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'folder_id' => ['nullable', 'integer', 'exists:document_folders,id'],
+            'folder_id' => ['nullable', 'string'],
         ]);
 
         $search = trim($validated['q'] ?? '');
-        $folderId = $validated['folder_id'] ?? null;
+        $folderId = $request->input('folder_id');
         $documentsQuery = StoredDocument::query()->with(['folder', 'uploader']);
 
         if ($search !== '') {
@@ -110,7 +110,12 @@ class DocumentArchiveController extends Controller
     public function storeDocument(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'folder_id' => ['required', 'integer', 'exists:document_folders,id'],
+            'new_folder_name' => [
+                'nullable',
+                'string',
+                'max:120',
+                Rule::unique('document_folders', 'name'),
+            ],
             'description' => ['nullable', 'string', 'max:1000'],
             'file' => [
                 'required',
@@ -119,6 +124,37 @@ class DocumentArchiveController extends Controller
                 'max:10240',
             ],
         ]);
+
+        $folderId = $request->input('folder_id');
+        $newFolderName = trim($validated['new_folder_name'] ?? '');
+
+        if ($request->input('folder_id') === '__new') {
+            $folderId = null;
+        } elseif ($folderId !== null && $folderId !== '') {
+            $folderId = (int) $folderId;
+
+            if (! DocumentFolder::query()->whereKey($folderId)->exists()) {
+                return redirect()
+                    ->back()
+                    ->withInput()
+                    ->withErrors(['folder_id' => 'Folder yang dipilih tidak tersedia.']);
+            }
+        }
+
+        if ($newFolderName !== '' && $folderId === null) {
+            $folder = DocumentFolder::query()->create([
+                'name' => $newFolderName,
+                'created_by' => $request->user()->id,
+            ]);
+            $folderId = $folder->id;
+        }
+
+        if ($folderId === null) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors(['folder_id' => 'Pilih folder atau buat folder baru sebelum menyimpan dokumen.']);
+        }
 
         $file = $validated['file'];
         $path = $file->store('arsip-dokumen', 'local');
@@ -129,7 +165,7 @@ class DocumentArchiveController extends Controller
 
         try {
             $document = DB::transaction(fn (): StoredDocument => StoredDocument::query()->create([
-                'folder_id' => (int) $validated['folder_id'],
+                'folder_id' => (int) $folderId,
                 'uploaded_by' => $request->user()->id,
                 'original_name' => $file->getClientOriginalName(),
                 'description' => $validated['description'] ?? null,
@@ -145,6 +181,21 @@ class DocumentArchiveController extends Controller
         return redirect()
             ->route('arsip-dokumen.index', ['folder_id' => $document->folder_id])
             ->with('success', 'Dokumen berhasil disimpan.');
+    }
+
+    public function preview(StoredDocument $storedDocument): StreamedResponse
+    {
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($storedDocument->file_path), 404);
+
+        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($disk->path($storedDocument->file_path));
+        abort_unless(in_array($mimeType, StoredDocument::PREVIEWABLE_MIME_TYPES, true), 415);
+
+        return $disk->response($storedDocument->file_path, $storedDocument->original_name, [
+            'Content-Type' => $mimeType,
+            'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
+        ]);
     }
 
     public function download(StoredDocument $storedDocument): StreamedResponse

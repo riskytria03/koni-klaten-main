@@ -80,14 +80,14 @@
                 minlength="16"
                 inputmode="numeric"
                 pattern="[0-9]{16}"
+                @if(!$atlet->user_id) required @endif
                 placeholder="Masukkan 16 digit NIK"
                 class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500"
             >
 
             <p class="mt-1 text-xs text-gray-500">
-                NIK harus terdiri dari 16 angka. NIK akan digunakan
-                sebagai username login atlet setelah fitur login NIK diaktifkan.
-                Data atlet lama boleh dikosongkan sementara.
+                NIK 16 angka digunakan untuk login atlet.
+                Lengkapi NIK dan tanggal lahir untuk membuat akun yang belum ada.
             </p>
 
             @error('nik')
@@ -189,6 +189,7 @@
             <input
                 type="date"
                 name="tanggal_lahir"
+                @if(!$atlet->user_id) required @endif
                 value="{{ old('tanggal_lahir', $atlet->tanggal_lahir?->format('Y-m-d')) }}"
                 max="{{ date('Y-m-d') }}"
                 class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500"
@@ -263,7 +264,7 @@
                 placeholder="email@contoh.com"
                 class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500"
             >
-            <p class="mt-1 text-xs text-gray-500">Email ini menjadi alamat login. Akun dibuat otomatis saat data disimpan.</p>
+            <p class="mt-1 text-xs text-gray-500">Akun atlet menggunakan NIK untuk login. Sandi awal adalah tanggal lahir (DDMMYYYY) dan wajib diganti saat pertama masuk.</p>
             @error('email')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
 
         </div>

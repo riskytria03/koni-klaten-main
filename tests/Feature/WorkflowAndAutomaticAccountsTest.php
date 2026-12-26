@@ -285,6 +285,7 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
             'nama_lengkap' => 'Atlet Otomatis',
             'nik' => '3301000000000002',
             'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
             'email' => 'atlet.otomatis@example.test',
             'status' => 'aktif',
         ])->assertRedirect(route('admin.atlet.index'));
@@ -294,7 +295,8 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
 
         $this->assertTrue($user->hasRole('atlet'));
         $this->assertSame($user->id, $profile->user_id);
-        $this->assertTrue(Hash::check(config('account_defaults.passwords.atlet'), $user->password));
+        $this->assertTrue(Hash::check('13012003', $user->password));
+        $this->assertTrue($user->must_change_password);
     }
 
     public function test_admin_cabor_adding_atlet_automatically_creates_atlet_account(): void
@@ -304,7 +306,9 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
 
         $this->actingAs($admin)->post(route('cabor.atlet.store'), [
             'nama_lengkap' => 'Atlet dari Admin Cabor',
+            'nik' => '3301000000000003',
             'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
             'email' => 'atlet.cabor@example.test',
             'status' => 'aktif',
         ])->assertRedirect(route('cabor.atlet.index'));
@@ -315,6 +319,148 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
         $this->assertTrue($user->hasRole('atlet'));
         $this->assertSame($cabor->id, $profile->cabang_olahraga_id);
         $this->assertSame($user->id, $profile->user_id);
+        $this->assertTrue(Hash::check('13012003', $user->password));
+        $this->assertTrue($user->must_change_password);
+    }
+
+    public function test_new_athlete_requires_nik_and_birth_date_for_automatic_account(): void
+    {
+        $cabor = $this->cabor();
+
+        $this->actingAs($this->adminCabor($cabor))
+            ->post(route('cabor.atlet.store'), [
+                'nama_lengkap' => 'Atlet Belum Lengkap',
+                'jenis_kelamin' => 'L',
+                'email' => 'belum-lengkap@example.test',
+                'status' => 'aktif',
+            ])
+            ->assertSessionHasErrors(['nik', 'tanggal_lahir']);
+
+        $this->assertDatabaseMissing('atlets', ['email' => 'belum-lengkap@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'belum-lengkap@example.test']);
+    }
+
+    public function test_legacy_athlete_can_create_account_on_first_login_and_must_change_password(): void
+    {
+        $profile = Atlet::create([
+            'cabang_olahraga_id' => $this->cabor()->id,
+            'nama_lengkap' => 'Atlet Lama',
+            'nik' => '3301000000000004',
+            'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
+            'email' => 'atlet.lama@example.test',
+            'status' => 'aktif',
+        ]);
+
+        $this->post('/login', ['email' => $profile->nik, 'password' => '13012003'])
+            ->assertRedirect();
+
+        $user = $profile->fresh()->user;
+        $this->assertNotNull($user);
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->must_change_password);
+        $this->get(route('dashboard'))->assertRedirect(route('account.password.edit'));
+    }
+
+    public function test_legacy_athlete_login_does_not_create_account_with_wrong_password_or_conflicting_email(): void
+    {
+        $existing = User::factory()->create(['email' => 'existing@example.test']);
+        $profile = Atlet::create([
+            'cabang_olahraga_id' => $this->cabor()->id,
+            'nama_lengkap' => 'Atlet Lama',
+            'nik' => '3301000000000005',
+            'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
+            'email' => $existing->email,
+            'status' => 'aktif',
+        ]);
+        $originalPassword = $existing->password;
+
+        $this->post('/login', ['email' => $profile->nik, 'password' => '00000000'])->assertSessionHasErrors();
+        $this->post('/login', ['email' => $profile->nik, 'password' => '13012003'])->assertSessionHasErrors();
+
+        $this->assertGuest();
+        $this->assertNull($profile->fresh()->user_id);
+        $this->assertSame($originalPassword, $existing->fresh()->password);
+    }
+
+    public function test_legacy_athlete_login_does_not_create_account_without_birth_date_or_for_inactive_profile(): void
+    {
+        $cabor = $this->cabor();
+        $incomplete = Atlet::create([
+            'cabang_olahraga_id' => $cabor->id,
+            'nama_lengkap' => 'Atlet Belum Lengkap',
+            'nik' => '3301000000000006',
+            'jenis_kelamin' => 'L',
+            'email' => 'belum-lengkap@example.test',
+            'status' => 'aktif',
+        ]);
+        $inactive = Atlet::create([
+            'cabang_olahraga_id' => $cabor->id,
+            'nama_lengkap' => 'Atlet Nonaktif',
+            'nik' => '3301000000000007',
+            'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
+            'email' => 'nonaktif@example.test',
+            'status' => 'nonaktif',
+        ]);
+
+        $this->post('/login', ['email' => $incomplete->nik, 'password' => '13012003'])->assertSessionHasErrors();
+        $this->post('/login', ['email' => $inactive->nik, 'password' => '13012003'])->assertSessionHasErrors();
+
+        $this->assertGuest();
+        $this->assertNull($incomplete->fresh()->user_id);
+        $this->assertNull($inactive->fresh()->user_id);
+    }
+
+    public function test_admin_athlete_list_marks_incomplete_legacy_profiles(): void
+    {
+        Atlet::create([
+            'cabang_olahraga_id' => $this->cabor()->id,
+            'nama_lengkap' => 'Atlet Belum Lengkap',
+            'jenis_kelamin' => 'L',
+            'status' => 'aktif',
+        ]);
+
+        $this->actingAs($this->adminKoni())
+            ->get(route('admin.atlet.index'))
+            ->assertOk()
+            ->assertSeeText('Atlet Belum Lengkap')
+            ->assertSeeText('Lengkapi NIK, tanggal lahir, dan email.');
+    }
+
+    public function test_existing_athlete_account_keeps_its_password_when_profile_is_edited(): void
+    {
+        $cabor = $this->cabor();
+        [$user, $profile] = $this->atletAccount($cabor, 'lama@example.test');
+        $profile->update(['nik' => '3301000000000008', 'tanggal_lahir' => '2003-01-13']);
+        $originalPassword = $user->password;
+
+        $this->actingAs($this->adminKoni())->put(route('admin.atlet.update', $profile), [
+            'cabang_olahraga_id' => $cabor->id,
+            'nama_lengkap' => $profile->nama_lengkap,
+            'nik' => $profile->nik,
+            'jenis_kelamin' => 'L',
+            'tanggal_lahir' => '2003-01-13',
+            'email' => $profile->email,
+            'status' => 'aktif',
+        ])->assertRedirect(route('admin.atlet.index'));
+
+        $this->assertSame($originalPassword, $user->fresh()->password);
+    }
+
+    public function test_existing_athlete_cannot_login_using_birth_date_instead_of_existing_password(): void
+    {
+        $cabor = $this->cabor();
+        [$user, $profile] = $this->atletAccount($cabor, 'lama@example.test');
+        $profile->update(['nik' => '3301000000000009', 'tanggal_lahir' => '2003-01-13']);
+        $originalPassword = $user->password;
+
+        $this->post('/login', ['email' => $profile->nik, 'password' => '13012003'])
+            ->assertSessionHasErrors();
+
+        $this->assertGuest();
+        $this->assertSame($originalPassword, $user->fresh()->password);
     }
 
     public function test_admin_cabor_adding_pelatih_automatically_creates_pelatih_account(): void

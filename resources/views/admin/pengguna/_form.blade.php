@@ -183,15 +183,19 @@
 
             </label>
 
-            <input
-                type="password"
-                name="password"
-                {{ !$pengguna->exists ? 'required' : '' }}
-                minlength="8"
-                autocomplete="new-password"
-                placeholder="{{ $pengguna->exists ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter' }}"
-                class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500"
-            >
+            <div class="relative">
+                <input
+                    type="password"
+                    id="pengguna-password"
+                    name="password"
+                    {{ !$pengguna->exists ? 'required' : '' }}
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="{{ $pengguna->exists ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter' }}"
+                    class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 pr-28 text-sm outline-none focus:border-red-500"
+                >
+                <button type="button" data-password-toggle="pengguna-password" aria-label="Tampilkan password" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-100 hover:text-[#E60012]"><span data-password-icon>Tampilkan</span></button>
+            </div>
 
             @error('password')
                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -209,15 +213,19 @@
                 Konfirmasi Password
             </label>
 
-            <input
-                type="password"
-                name="password_confirmation"
-                {{ !$pengguna->exists ? 'required' : '' }}
-                minlength="8"
-                autocomplete="new-password"
-                placeholder="Ulangi password"
-                class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500"
-            >
+            <div class="relative">
+                <input
+                    type="password"
+                    id="pengguna-password-confirmation"
+                    name="password_confirmation"
+                    {{ !$pengguna->exists ? 'required' : '' }}
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="Ulangi password"
+                    class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 pr-28 text-sm outline-none focus:border-red-500"
+                >
+                <button type="button" data-password-toggle="pengguna-password-confirmation" aria-label="Tampilkan password" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-100 hover:text-[#E60012]"><span data-password-icon>Tampilkan</span></button>
+            </div>
 
         </div>
 

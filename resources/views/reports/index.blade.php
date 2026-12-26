@@ -8,6 +8,7 @@
     $exportFilters = array_filter([
         'tahun' => $year,
         'cabor_id' => $isCaborAdmin ? null : $selectedCaborId,
+        'tingkat' => $level,
     ], fn ($value) => $value !== null && $value !== '');
 @endphp
 
@@ -73,9 +74,33 @@
                 </div>
             @endunless
 
+            <div>
+                <label for="tingkat" class="mb-2 block text-xs font-bold text-gray-600">Tingkat prestasi</label>
+                <select id="tingkat" name="tingkat" class="w-full rounded-xl border-gray-300 px-3 py-3 text-sm focus:border-red-500 focus:ring-red-500">
+                    <option value="">Semua tingkat</option>
+                    @foreach(['lokal', 'kabupaten', 'provinsi', 'nasional', 'internasional'] as $option)
+                        <option value="{{ $option }}" @selected($level === $option)>{{ ucfirst($option) }}</option>
+                    @endforeach
+                </select>
+                @error('tingkat') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+            </div>
+
             <button type="submit" class="rounded-xl bg-[#D71920] px-5 py-3 text-sm font-bold text-white transition hover:bg-red-700">Terapkan</button>
             <a href="{{ route($routePrefix.'.laporan.index') }}" class="rounded-xl border border-gray-300 px-5 py-3 text-center text-sm font-bold text-gray-600 transition hover:bg-gray-50">Reset</a>
         </form>
+    </section>
+
+    <section>
+        <h3 class="mb-4 text-lg font-black text-gray-900">Prestasi terverifikasi per tingkat</h3>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            @foreach(['lokal', 'kabupaten', 'provinsi', 'nasional', 'internasional'] as $tingkat)
+                <a href="{{ route($routePrefix.'.laporan.index', array_merge($exportFilters, ['tingkat' => $tingkat])) }}" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                    <p class="text-xs font-semibold text-gray-500">{{ ucfirst($tingkat) }}</p>
+                    <p class="mt-2 text-2xl font-black text-gray-900">{{ number_format($levelCounts[$tingkat] ?? 0, 0, ',', '.') }}</p>
+                </a>
+            @endforeach
+        </div>
+        <p class="mt-2 text-xs text-gray-500">Jumlah berdasarkan tahun dan cabang yang dipilih, untuk seluruh tingkat.</p>
     </section>
 
     <section>

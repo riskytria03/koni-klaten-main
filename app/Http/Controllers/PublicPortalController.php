@@ -137,6 +137,36 @@ class PublicPortalController extends Controller
         return view('public.cabor.index', compact('cabors', 'search'));
     }
 
+    public function atletIndex(Request $request): View
+    {
+        $query = $request->query('q', '');
+        $search = is_string($query) ? trim($query) : '';
+        $coachQuery = $request->query('pelatih_q', '');
+        $coachSearch = is_string($coachQuery) ? trim($coachQuery) : '';
+
+        $atlets = Atlet::query()
+            ->where('status', 'aktif')
+            ->whereHas('cabangOlahraga', fn (Builder $query) => $query->where('status', 'aktif'))
+            ->when($search !== '', fn (Builder $query) => $query->where('nama_lengkap', 'like', "%{$search}%"))
+            ->with('cabangOlahraga:id,nama')
+            ->orderBy('nama_lengkap')
+            ->orderBy('id')
+            ->paginate(12, ['id', 'cabang_olahraga_id', 'nama_lengkap', 'foto_path'])
+            ->withQueryString();
+
+        $pelatihs = Pelatih::query()
+            ->where('status', 'aktif')
+            ->whereHas('cabangOlahraga', fn (Builder $query) => $query->where('status', 'aktif'))
+            ->when($coachSearch !== '', fn (Builder $query) => $query->where('nama_lengkap', 'like', "%{$coachSearch}%"))
+            ->with('cabangOlahraga:id,nama')
+            ->orderBy('nama_lengkap')
+            ->orderBy('id')
+            ->paginate(12, ['id', 'cabang_olahraga_id', 'nama_lengkap', 'foto_path'], 'pelatih_page')
+            ->withQueryString();
+
+        return view('public.atlet.index', compact('atlets', 'pelatihs', 'search', 'coachSearch'));
+    }
+
     public function caborShow(CabangOlahraga $cabangOlahraga): View
     {
         abort_unless($cabangOlahraga->status === 'aktif', 404);

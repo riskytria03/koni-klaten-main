@@ -6,10 +6,11 @@
 
     <title>@yield('title', 'Staff KONI') - KONI Kabupaten Klaten</title>
 
+    @include('partials.dashboard-theme-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="min-h-screen bg-[#F4F5F7] text-gray-900">
+<body class="dashboard-theme min-h-screen bg-[#F4F5F7] text-gray-900">
 
 
 <a href="#konten-utama" class="koni-skip-link">Langsung ke konten utama</a>
@@ -256,7 +257,9 @@
         </header>
 
         <main id="konten-utama" tabindex="-1" class="min-w-0 w-full max-w-full p-4 sm:p-6 lg:p-8">
+            @include('partials.dashboard-theme-toggle')
             @include('partials.demo-feedback')
+            @include('partials.back-to-previous')
             @yield('content')
         </main>
 

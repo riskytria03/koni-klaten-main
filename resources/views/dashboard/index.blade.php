@@ -5,10 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard KONI Klaten</title>
+    @include('partials.dashboard-theme-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="min-h-screen bg-gray-100">
+<body class="dashboard-theme min-h-screen bg-gray-100">
 
     <nav class="flex items-center justify-between bg-[#171717] px-6 py-5 text-white">
         <div>
@@ -29,6 +30,8 @@
     </nav>
 
     <main class="mx-auto max-w-7xl px-6 py-12">
+        @include('partials.dashboard-theme-toggle')
+        @include('partials.back-to-previous')
 
         <section class="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#A90010] to-[#E60012] p-8 text-white shadow-sm">
             @include('partials.dashboard-background')

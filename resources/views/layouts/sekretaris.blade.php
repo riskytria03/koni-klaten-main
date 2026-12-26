@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Panel Sekretaris KONI') - KONI Kabupaten Klaten</title>
+    @include('partials.dashboard-theme-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-[#F4F5F7] text-gray-900">
+<body class="dashboard-theme min-h-screen bg-[#F4F5F7] text-gray-900">
 <a href="#konten-utama" class="koni-skip-link">Langsung ke konten utama</a>
 <div class="min-h-screen lg:flex">
     <aside class="hidden w-72 shrink-0 flex-col bg-[#171717] text-white lg:flex">
@@ -55,7 +56,9 @@
             </div>
         </header>
         <main id="konten-utama" tabindex="-1" class="min-w-0 w-full max-w-full p-4 sm:p-6 lg:p-8">
+            @include('partials.dashboard-theme-toggle')
             @include('partials.demo-feedback')
+            @include('partials.back-to-previous')
             @yield('content')
         </main>
     </div>

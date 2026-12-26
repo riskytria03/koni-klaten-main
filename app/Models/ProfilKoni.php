@@ -22,6 +22,8 @@ class ProfilKoni extends Model
         'email',
         'website',
         'instagram',
+        'whatsapp',
+        'tiktok',
         'facebook',
         'youtube',
         'logo_path',

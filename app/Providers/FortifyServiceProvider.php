@@ -6,17 +6,19 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Models\Atlet;
+use App\Models\User;
+use App\Support\AccountProvisioner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Fortify;
-use App\Models\User;
-use App\Models\Atlet;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -38,7 +40,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
-        
+
         /**
          * Autentikasi pengguna dan pemeriksaan status akun.
          */
@@ -55,13 +57,52 @@ class FortifyServiceProvider extends ServiceProvider
             // 1. Cari akun atlet berdasarkan NIK.
             $atlet = Atlet::query()
                 ->where('nik', $identifier)
-                ->whereNotNull('user_id')
                 ->first();
 
             $user = $atlet?->user;
 
+            if ($atlet && ! $user && $atlet->status === 'aktif'
+                && preg_match('/^[0-9]{16}$/', $identifier) === 1
+                && $atlet->tanggal_lahir
+                && is_string($atlet->email)
+                && filter_var($atlet->email, FILTER_VALIDATE_EMAIL)
+                && hash_equals($atlet->tanggal_lahir->format('dmY'), $password)) {
+                $user = DB::transaction(function () use ($atlet, $identifier, $password) {
+                    $profile = Atlet::query()->lockForUpdate()->findOrFail($atlet->id);
+
+                    if ($profile->user_id) {
+                        return $profile->user;
+                    }
+
+                    if ($profile->status !== 'aktif' || $profile->nik !== $identifier
+                        || ! $profile->tanggal_lahir || ! $profile->email
+                        || ! hash_equals($profile->tanggal_lahir->format('dmY'), $password)) {
+                        return null;
+                    }
+
+                    if (User::query()->where('email', mb_strtolower(trim($profile->email)))->exists()) {
+                        throw ValidationException::withMessages([
+                            Fortify::username() => 'Akun atlet belum siap. Hubungi administrator untuk memeriksa data akun.',
+                        ]);
+                    }
+
+                    $user = AccountProvisioner::create(
+                        $profile->nama_lengkap,
+                        $profile->email,
+                        'atlet',
+                        null,
+                        true,
+                        $profile->tanggal_lahir->format('dmY'),
+                    );
+                    $profile->user()->associate($user);
+                    $profile->save();
+
+                    return $user;
+                });
+            }
+
             // 2. Jika bukan NIK atlet, cari menggunakan email.
-            if (!$user) {
+            if (! $user) {
                 $user = User::query()
                     ->where('email', mb_strtolower($identifier))
                     ->first();
@@ -74,7 +115,7 @@ class FortifyServiceProvider extends ServiceProvider
                         ->where('user_id', $user->id)
                         ->value('nik');
 
-                    if (!empty($existingNik)) {
+                    if (! empty($existingNik)) {
                         return null;
                     }
                 }
@@ -82,17 +123,16 @@ class FortifyServiceProvider extends ServiceProvider
 
             // 3. Pastikan akun ditemukan dan password benar.
             if (
-                !$user ||
-                !Hash::check($password, $user->password)
+                ! $user ||
+                ! Hash::check($password, $user->password)
             ) {
                 return null;
             }
 
             // 4. Pastikan akun aktif.
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 throw ValidationException::withMessages([
-                    $usernameField =>
-                        'Akun Anda telah dinonaktifkan. Silakan hubungi Administrator KONI.',
+                    $usernameField => 'Akun Anda telah dinonaktifkan. Silakan hubungi Administrator KONI.',
                 ]);
             }
 

@@ -29,6 +29,7 @@ class SitemapController extends Controller
 
         $addUrl(route('public.home'), null, 'daily', '1.0');
         $addUrl(route('public.cabor.index'), null, 'weekly', '0.8');
+        $addUrl(route('public.atlet.index'), null, 'weekly', '0.8');
         $addUrl(route('public.struktur.index'), null, 'monthly', '0.6');
         $addUrl(route('public.statistik.index'), null, 'weekly', '0.7');
         $addUrl(route('public.agenda.index'), null, 'daily', '0.8');

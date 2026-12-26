@@ -7,7 +7,7 @@
     <style>
         body { margin: 0; background: #f3f4f6; color: #111827; font-family: Arial, sans-serif; }
         .toolbar { padding: 16px; text-align: center; }
-        .toolbar button { border: 0; border-radius: 6px; background: #b91c1c; color: white; cursor: pointer; font-weight: 700; padding: 10px 16px; }
+        .toolbar button, .toolbar .back-to-previous { border: 0; border-radius: 6px; background: #b91c1c; color: white; cursor: pointer; font-weight: 700; padding: 10px 16px; text-decoration: none; }
         .page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto 24px; padding: 22mm 24mm; background: white; }
         .letterhead { display: flex; align-items: center; justify-content: center; gap: 18px; border-bottom: 3px solid #111827; padding-bottom: 14px; text-align: center; }
         .letterhead img { width: 82px; height: 82px; object-fit: contain; }
@@ -30,6 +30,7 @@
 </head>
 <body>
     <div class="toolbar">
+        @include('partials.back-to-previous')
         <button type="button" onclick="window.print()">Cetak / Simpan sebagai PDF</button>
         <span> Pada dialog cetak, pilih “Simpan sebagai PDF” untuk menyimpan berkas.</span>
     </div>

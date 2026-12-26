@@ -109,6 +109,7 @@ Route::get('/cabang-olahraga', [PublicPortalController::class, 'caborIndex'])->n
 Route::get('/cabang-olahraga/{cabangOlahraga}', [PublicPortalController::class, 'caborShow'])
     ->whereNumber('cabangOlahraga')
     ->name('public.cabor.show');
+Route::get('/atlet', [PublicPortalController::class, 'atletIndex'])->name('public.atlet.index');
 Route::get('/struktur-pengurus', [PublicPortalController::class, 'strukturIndex'])->name('public.struktur.index');
 Route::get('/statistik-prestasi', [PublicStatistikController::class, 'index'])->name('public.statistik.index');
 Route::get('/agenda', [PublicAgendaController::class, 'index'])->name('public.agenda.index');
@@ -380,6 +381,7 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni|sekretaris_koni|staff_kon
         Route::put('/folders/{documentFolder}', [DocumentArchiveController::class, 'updateFolder'])->name('folders.update');
         Route::delete('/folders/{documentFolder}', [DocumentArchiveController::class, 'destroyFolder'])->name('folders.destroy');
         Route::post('/documents', [DocumentArchiveController::class, 'storeDocument'])->name('documents.store');
+        Route::get('/documents/{storedDocument}/preview', [DocumentArchiveController::class, 'preview'])->name('documents.preview');
         Route::get('/documents/{storedDocument}/download', [DocumentArchiveController::class, 'download'])->name('documents.download');
         Route::delete('/documents/{storedDocument}', [DocumentArchiveController::class, 'destroyDocument'])->name('documents.destroy');
     });

@@ -1,5 +1,63 @@
 //
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-dashboard-theme-toggle]').forEach((button) => {
+        const updateButton = () => {
+            const isDark = document.documentElement.dataset.dashboardTheme === 'dark';
+            button.setAttribute('aria-pressed', String(isDark));
+            button.setAttribute('aria-label', isDark ? 'Aktifkan mode siang' : 'Aktifkan mode malam');
+            button.querySelector('[data-theme-label]').textContent = isDark ? 'Mode siang' : 'Mode malam';
+            button.querySelector('[data-theme-sun]').classList.toggle('hidden', isDark);
+            button.querySelector('[data-theme-moon]').classList.toggle('hidden', !isDark);
+        };
+
+        button.addEventListener('click', () => {
+            const theme = document.documentElement.dataset.dashboardTheme === 'dark' ? 'light' : 'dark';
+            document.documentElement.dataset.dashboardTheme = theme;
+            try {
+                localStorage.setItem('koni-dashboard-theme', theme);
+            } catch (error) {
+                console.warn('Preferensi tema tidak dapat disimpan.', error);
+            }
+            updateButton();
+        });
+
+        updateButton();
+    });
+
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        const input = document.getElementById(button.dataset.passwordToggle);
+
+        if (!input) {
+            return;
+        }
+
+        button.addEventListener('click', () => {
+            const showPassword = input.type === 'password';
+            input.type = showPassword ? 'text' : 'password';
+            button.setAttribute('aria-label', showPassword ? 'Sembunyikan password' : 'Tampilkan password');
+            button.setAttribute('aria-pressed', showPassword ? 'true' : 'false');
+            button.querySelector('[data-password-icon]').textContent = showPassword ? 'Sembunyikan' : 'Tampilkan';
+        });
+    });
+
+    document.querySelectorAll('[data-create-folder]').forEach((form) => {
+        const folderSelect = form.querySelector('[data-folder-select]');
+        const newFolder = form.querySelector('[data-new-folder]');
+
+        if (!folderSelect || !newFolder) {
+            return;
+        }
+
+        const syncNewFolder = () => {
+            const isNewFolder = folderSelect.value === '__new';
+            newFolder.classList.toggle('hidden', !isNewFolder);
+            newFolder.querySelector('input')?.toggleAttribute('required', isNewFolder);
+        };
+
+        folderSelect.addEventListener('change', syncNewFolder);
+        syncNewFolder();
+    });
+
     document.querySelectorAll('[data-auto-filter]').forEach((form) => {
         let timeout;
         const searchField = form.querySelector('[data-auto-filter-search]');

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StoredDocument extends Model
 {
+    public const PREVIEWABLE_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+
     protected $fillable = [
         'folder_id',
         'uploaded_by',

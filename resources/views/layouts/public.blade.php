@@ -148,6 +148,7 @@
                 <a href="{{ route('public.home') }}" @if(request()->routeIs('public.home')) aria-current="page" @endif class="transition hover:text-[#D71920]">{{ $globalContent['nav_home'] ?? 'Beranda' }}</a>
                 <a href="{{ route('public.home') }}#tentang" class="transition hover:text-[#D71920]">{{ $globalContent['nav_profile'] ?? 'Profil KONI' }}</a>
                 <a href="{{ route('public.cabor.index') }}" @if(request()->routeIs('public.cabor.index')) aria-current="page" @endif class="transition hover:text-[#D71920]">{{ $globalContent['nav_cabor'] ?? 'Cabang Olahraga' }}</a>
+                <a href="{{ route('public.atlet.index') }}" @if(request()->routeIs('public.atlet.index')) aria-current="page" @endif class="transition hover:text-[#D71920]">Atlet dan Pelatih</a>
                 <a href="{{ route('public.agenda.index') }}" @if(request()->routeIs('public.agenda.index')) aria-current="page" @endif class="transition hover:text-[#D71920]">{{ $globalContent['nav_agenda'] ?? 'Agenda & Kejuaraan' }}</a>
                 <a href="{{ route('public.berita.index') }}" @if(request()->routeIs('public.berita.index')) aria-current="page" @endif class="transition hover:text-[#D71920]">{{ $globalContent['nav_news'] ?? 'Berita' }}</a>
                 <a href="{{ route('public.dokumentasi.index') }}" @if(request()->routeIs('public.dokumentasi.index')) aria-current="page" @endif class="transition hover:text-[#D71920]">{{ $globalContent['nav_documentation'] ?? 'Dokumentasi' }}</a>
@@ -170,6 +171,7 @@
                         <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.home') }}" @if(request()->routeIs('public.home')) aria-current="page" @endif>{{ $globalContent['nav_home'] ?? 'Beranda' }}</a>
                         <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.home') }}#tentang">{{ $globalContent['nav_profile'] ?? 'Profil KONI' }}</a>
                         <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.cabor.index') }}" @if(request()->routeIs('public.cabor.index')) aria-current="page" @endif>{{ $globalContent['nav_cabor'] ?? 'Cabang Olahraga' }}</a>
+                        <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.atlet.index') }}" @if(request()->routeIs('public.atlet.index')) aria-current="page" @endif>Atlet dan Pelatih</a>
                         <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.agenda.index') }}" @if(request()->routeIs('public.agenda.index')) aria-current="page" @endif>{{ $globalContent['nav_agenda'] ?? 'Agenda & Kejuaraan' }}</a>
                         <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.berita.index') }}" @if(request()->routeIs('public.berita.index')) aria-current="page" @endif>{{ $globalContent['nav_news'] ?? 'Berita' }}</a>
                         <a class="rounded-lg px-3 py-2 text-sm hover:bg-slate-50" href="{{ route('public.dokumentasi.index') }}" @if(request()->routeIs('public.dokumentasi.index')) aria-current="page" @endif>{{ $globalContent['nav_documentation'] ?? 'Dokumentasi' }}</a>
@@ -207,6 +209,9 @@
             --website-section-text-color: {{ $websitePageAppearance['section_text_color'] ?? '#64748B' }};
         "
     >
+        <div class="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+            @include('partials.back-to-previous')
+        </div>
         @yield('content')
     </main>
 
@@ -228,6 +233,7 @@
                 <p class="text-sm font-bold">{{ $globalContent['footer_heading'] ?? 'Jelajahi' }}</p>
                 <div class="mt-4 grid gap-3 text-sm text-slate-400">
                     <a class="transition hover:text-white" href="{{ route('public.cabor.index') }}">{{ $globalContent['nav_cabor'] ?? 'Cabang Olahraga' }}</a>
+                    <a class="transition hover:text-white" href="{{ route('public.atlet.index') }}">Atlet dan Pelatih</a>
                     <a class="transition hover:text-white" href="{{ route('public.agenda.index') }}">{{ $globalContent['nav_agenda'] ?? 'Agenda & Kejuaraan' }}</a>
                     <a class="transition hover:text-white" href="{{ route('public.berita.index') }}">{{ $globalContent['nav_news'] ?? 'Berita' }}</a>
                     <a class="transition hover:text-white" href="{{ route('public.dokumentasi.index') }}">{{ $globalContent['nav_documentation'] ?? 'Dokumentasi' }}</a>
@@ -235,6 +241,8 @@
                     <a class="transition hover:text-white" href="{{ route('public.struktur.index') }}">{{ $globalContent['nav_structure'] ?? 'Struktur Pengurus' }}</a>
                     @if($profilKoni?->website)<a class="transition hover:text-white" href="{{ $profilKoni->website }}" target="_blank" rel="noopener noreferrer">Website resmi</a>@endif
                     @if($profilKoni?->instagram)<a class="transition hover:text-white" href="{{ $profilKoni->instagram }}" target="_blank" rel="noopener noreferrer">Instagram</a>@endif
+                    @if($profilKoni?->whatsapp)<a class="transition hover:text-white" href="{{ $profilKoni->whatsapp }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>@endif
+                    @if($profilKoni?->tiktok)<a class="transition hover:text-white" href="{{ $profilKoni->tiktok }}" target="_blank" rel="noopener noreferrer">TikTok</a>@endif
                     @if($profilKoni?->facebook)<a class="transition hover:text-white" href="{{ $profilKoni->facebook }}" target="_blank" rel="noopener noreferrer">Facebook</a>@endif
                     @if($profilKoni?->youtube)<a class="transition hover:text-white" href="{{ $profilKoni->youtube }}" target="_blank" rel="noopener noreferrer">YouTube</a>@endif
                     @if(Route::has('login'))

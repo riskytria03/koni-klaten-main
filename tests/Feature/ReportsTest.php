@@ -147,6 +147,29 @@ class ReportsTest extends TestCase
         $this->assertStringNotContainsString('private/reports/', $csv);
     }
 
+    public function test_admin_can_filter_and_download_verified_achievements_by_level(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $cabor = $this->cabor('Renang Laporan');
+        $this->addPrestasi($cabor, 'Kejuaraan Kabupaten', now()->toDateString());
+        $nasional = $this->addPrestasi($cabor, 'Kejuaraan Nasional', now()->toDateString());
+        $nasional->update(['tingkat' => 'nasional']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.laporan.index', ['tingkat' => 'nasional']))
+            ->assertOk()
+            ->assertSeeText('Kejuaraan Nasional')
+            ->assertDontSeeText('Kejuaraan Kabupaten')
+            ->assertViewHas('levelCounts', fn ($counts): bool => $counts['nasional'] === 1 && $counts['kabupaten'] === 1)
+            ->assertViewHas('stats', fn (array $stats): bool => $stats['prestasi_terverifikasi'] === 1);
+
+        $csv = $this->get(route('admin.laporan.export', ['jenis' => 'prestasi', 'tingkat' => 'nasional']))->streamedContent();
+
+        $this->assertStringContainsString('Kejuaraan Nasional', $csv);
+        $this->assertStringNotContainsString('Kejuaraan Kabupaten', $csv);
+        $this->get(route('admin.laporan.index', ['tingkat' => 'tidak-valid']))->assertSessionHasErrors('tingkat');
+    }
+
     public function test_admin_cabor_report_is_always_limited_to_own_branch(): void
     {
         $ownCabor = $this->cabor('Cabor Milik Sendiri');

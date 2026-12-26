@@ -85,6 +85,14 @@
                     >
                 </div>
 
+                @if($jenis === 'atlet')
+                    <div>
+                        <label for="nik" class="mb-2 block text-sm font-bold">NIK</label>
+                        <input id="nik" name="nik" type="text" inputmode="numeric" minlength="16" maxlength="16" pattern="[0-9]{16}" value="{{ old('nik', $item->nik) }}" @if(!$item->user_id) required @endif class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+                        <p class="mt-1 text-xs text-gray-500">NIK digunakan untuk login atlet.</p>
+                    </div>
+                @endif
+
                 <div>
                     <label class="mb-2 block text-sm font-bold">
                         Jenis Kelamin *
@@ -127,6 +135,7 @@
                     <input
                         name="tanggal_lahir"
                         type="date"
+                        @if($jenis === 'atlet' && !$item->user_id) required @endif
                         max="{{ now()->toDateString() }}"
                         value="{{ old('tanggal_lahir', $item->tanggal_lahir ? substr((string) $item->tanggal_lahir, 0, 10) : '') }}"
                         class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm"
@@ -184,7 +193,7 @@
                         value="{{ old('email', $item->email) }}"
                         class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm"
                     >
-                    <p class="mt-1 text-xs text-gray-500">Email ini menjadi alamat login. Akun {{ strtolower($judul) }} dibuat otomatis saat data disimpan.</p>
+                    <p class="mt-1 text-xs text-gray-500">@if($jenis === 'atlet')Login atlet menggunakan NIK dan sandi awal tanggal lahir (DDMMYYYY), yang wajib diganti saat pertama masuk.@else Email ini menjadi alamat login. Akun pelatih dibuat otomatis saat data disimpan. @endif</p>
                     @error('email')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
 

@@ -11,7 +11,7 @@ class AccountProvisioner
     /**
      * Buat akun login yang terhubung ke profil.
      *
-     * Password awal diambil dari config/account_defaults.php.
+     * Password awal menggunakan nilai yang diberikan atau konfigurasi default.
      * Nilai default hanya ditujukan untuk lingkungan demo.
      */
     public static function create(
@@ -20,8 +20,9 @@ class AccountProvisioner
         string $role,
         ?int $cabangOlahragaId = null,
         bool $active = true,
+        ?string $initialPassword = null,
     ): User {
-        $password = config("account_defaults.passwords.{$role}");
+        $password = $initialPassword ?? config("account_defaults.passwords.{$role}");
 
         if (! is_string($password) || mb_strlen($password) < 8) {
             throw new RuntimeException("Password awal untuk role {$role} belum dikonfigurasi dengan benar.");

@@ -139,6 +139,9 @@
                                     </td>
                                     <td class="px-4 py-4 text-right">
                                         <div class="flex justify-end gap-3">
+                                            @if (in_array($document->mime_type, \App\Models\StoredDocument::PREVIEWABLE_MIME_TYPES, true))
+                                                <a href="{{ route('arsip-dokumen.documents.preview', $document) }}" target="_blank" rel="noopener noreferrer" class="font-bold text-gray-700 hover:text-red-700 hover:underline">Buka</a>
+                                            @endif
                                             <a href="{{ route('arsip-dokumen.documents.download', $document) }}" class="font-bold text-red-600 hover:underline">Unduh</a>
                                             <form method="POST" action="{{ route('arsip-dokumen.documents.destroy', $document) }}">
                                                 @csrf
@@ -162,17 +165,22 @@
 
         <aside class="h-fit rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-black text-gray-900">Unggah Dokumen</h3>
-            <p class="mt-1 text-sm text-gray-500">Pilih folder tujuan. File tersimpan privat dan hanya bisa diunduh setelah login dengan role internal.</p>
-            <form method="POST" action="{{ route('arsip-dokumen.documents.store') }}" enctype="multipart/form-data" class="mt-5 space-y-4">
+            <p class="mt-1 text-sm text-gray-500">File tersimpan privat. PDF dan gambar dapat dibuka langsung; dokumen Office dapat diunduh setelah login.</p>
+            <form method="POST" action="{{ route('arsip-dokumen.documents.store') }}" enctype="multipart/form-data" class="mt-5 space-y-4" data-create-folder>
                 @csrf
                 <div>
                     <label for="upload-folder" class="mb-1.5 block text-sm font-semibold text-gray-700">Folder</label>
-                    <select id="upload-folder" name="folder_id" required class="w-full rounded-lg border-gray-300 text-sm focus:border-red-500 focus:ring-red-500">
+                    <select id="upload-folder" name="folder_id" data-folder-select class="w-full rounded-lg border-gray-300 text-sm focus:border-red-500 focus:ring-red-500">
                         <option value="">Pilih folder</option>
                         @foreach ($folders as $folder)
                             <option value="{{ $folder->id }}" @selected(old('folder_id', $selectedFolderId) == $folder->id)>{{ $folder->name }}</option>
                         @endforeach
+                        <option value="__new" @selected(old('folder_id') === '__new')>+ Buat folder baru</option>
                     </select>
+                </div>
+                <div data-new-folder class="hidden">
+                    <label for="new-folder-name" class="mb-1.5 block text-sm font-semibold text-gray-700">Nama folder baru</label>
+                    <input id="new-folder-name" type="text" name="new_folder_name" value="{{ old('new_folder_name') }}" maxlength="120" placeholder="Contoh: Surat Keputusan" class="w-full rounded-lg border-gray-300 text-sm focus:border-red-500 focus:ring-red-500">
                 </div>
                 <div>
                     <label for="document-file" class="mb-1.5 block text-sm font-semibold text-gray-700">File</label>

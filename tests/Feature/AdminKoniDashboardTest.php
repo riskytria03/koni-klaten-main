@@ -84,6 +84,8 @@ class AdminKoniDashboardTest extends TestCase
             'email' => 'info@koni-klaten.id',
             'website' => 'https://example.com',
             'instagram' => 'https://instagram.com/koni-klaten',
+            'whatsapp' => 'https://wa.me/620000000000',
+            'tiktok' => 'https://tiktok.com/@koni-klaten',
             'facebook' => 'https://facebook.com/koni-klaten',
             'youtube' => 'https://youtube.com/@koni-klaten',
         ]);
@@ -92,6 +94,8 @@ class AdminKoniDashboardTest extends TestCase
         $this->assertDatabaseHas('profil_koni', [
             'nama_singkat' => 'KONI Klaten',
             'visi' => 'Menjadi organisasi olahraga berprestasi.',
+            'whatsapp' => 'https://wa.me/620000000000',
+            'tiktok' => 'https://tiktok.com/@koni-klaten',
             'updated_by' => $admin->id,
         ]);
 
@@ -99,6 +103,24 @@ class AdminKoniDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Organisasi pembinaan olahraga prestasi Kabupaten Klaten.')
             ->assertSee('Menjadi organisasi olahraga berprestasi.');
+    }
+
+    public function test_admin_cannot_save_social_media_links_with_unsafe_schemes(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+
+        $this->actingAs($admin)->put(route('admin.settings.update'), [
+            'nama_organisasi' => 'KONI Kabupaten Klaten',
+            'nama_singkat' => 'KONI Klaten',
+            'instagram' => 'ftp://example.com/instagram',
+            'whatsapp' => 'javascript:alert(1)',
+            'tiktok' => 'ftp://example.com/tiktok',
+            'youtube' => 'ftp://example.com/youtube',
+        ])->assertSessionHasErrors(['instagram', 'whatsapp', 'tiktok', 'youtube']);
+
+        $this->assertDatabaseMissing('profil_koni', [
+            'whatsapp' => 'javascript:alert(1)',
+        ]);
     }
 
     public function test_admin_can_upload_organization_logo(): void

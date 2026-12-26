@@ -67,6 +67,8 @@
 
         <div class="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl sm:p-10">
 
+            @include('partials.back-to-previous')
+
             <div class="mb-8">
                 <span class="text-sm font-bold uppercase tracking-widest text-[#E60012]">
                     Welcome Back
@@ -128,15 +130,26 @@
                         Password
                     </label>
 
-                    <input
-                        type="password"
-                        name="password"
-                        id="password"
-                        required
-                        autocomplete="current-password"
-                        placeholder="Masukkan password"
-                        class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none transition focus:border-[#E60012] focus:ring-2 focus:ring-red-100"
-                    >
+                    <div class="relative">
+                        <input
+                            type="password"
+                            name="password"
+                            id="password"
+                            required
+                            autocomplete="current-password"
+                            placeholder="Masukkan password"
+                            class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 pr-28 text-sm outline-none transition focus:border-[#E60012] focus:ring-2 focus:ring-red-100"
+                        >
+                        <button
+                            type="button"
+                            data-password-toggle="password"
+                            aria-label="Tampilkan password"
+                            aria-pressed="false"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-100 hover:text-[#E60012]"
+                        >
+                            <span data-password-icon>Tampilkan</span>
+                        </button>
+                    </div>
 
                     @error('password')
                         <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
