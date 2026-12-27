@@ -25,3 +25,14 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Backup database dan source code
+/backups/
+/backup-*.sql
+/backup-sebelum-*.sql
+*.sql.gz
+*.backup
+*.backup-*
+# Semua backup database
+*.sql
+*.sql.gz
