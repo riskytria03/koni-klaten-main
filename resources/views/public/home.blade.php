@@ -97,10 +97,8 @@
 
 @if($copy['about']['visible'] ?? true)
     @php($about = $copy['about'])
-    <section id="tentang" class="website-managed-section website-section-surface scroll-mt-24 mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[.8fr_1.2fr] lg:px-8" style="order: {{ $about['order'] ?? 30 }}">
-        <div>
-            @include('public.partials.managed-heading', ['sectionKey' => 'about', 'headingTag' => 'h2', 'showDescription' => false])
-        </div>
+    <section id="tentang" class="website-managed-section website-section-surface scroll-mt-24 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8" style="order: {{ $about['order'] ?? 30 }}">
+        @include('public.partials.managed-heading', ['sectionKey' => 'about', 'headingTag' => 'h2', 'showDescription' => false])
         <div class="website-section-description space-y-5 text-sm leading-8 sm:text-base">
             <p>{{ $about['description'] !== '' ? $about['description'] : ($profilKoni?->deskripsi ?: 'Komite Olahraga Nasional Indonesia (KONI) Kabupaten Klaten merupakan wadah koordinasi pembinaan dan pengembangan olahraga prestasi di tingkat kabupaten.') }}</p>
             @if($profilKoni?->sejarah)<div><h3 class="website-section-title font-black">{{ $about['history_label'] }}</h3><p class="mt-1 whitespace-pre-line">{{ $profilKoni->sejarah }}</p></div>@endif
@@ -154,7 +152,13 @@
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             @forelse($pengurusKoni as $pengurus)
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-lg font-black text-[#D71920]">{{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}</div>
+                    <div class="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-red-50 text-2xl font-black text-[#D71920]">
+                        @if($pengurus->foto_path)
+                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-cover">
+                        @else
+                            {{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}
+                        @endif
+                    </div>
                     <h3 class="mt-4 truncate font-bold text-slate-900">{{ $pengurus->nama_lengkap }}</h3>
                     <p class="website-page-accent mt-1 text-sm font-semibold">{{ $pengurus->jabatan }}</p>
                     @if($pengurus->bidang)<p class="mt-1 text-xs text-slate-500">{{ $pengurus->bidang }}</p>@endif
