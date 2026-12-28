@@ -93,6 +93,7 @@ class WebsiteAppearanceController extends Controller
 
             foreach (array_keys($definition['defaults']) as $field) {
                 $rules['sections.'.$sectionKey.'.'.$field] = match ($field) {
+                    'card_visible' => ['sometimes', 'boolean'],
                     'eyebrow' => ['nullable', 'string', 'max:120'],
                     'title' => ['nullable', 'string', 'max:240'],
                     'description' => ['nullable', 'string', 'max:3000'],
@@ -151,7 +152,11 @@ class WebsiteAppearanceController extends Controller
             $section['order'] = (int) $input['order'];
 
             foreach (array_keys($definition['defaults']) as $field) {
-                $section[$field] = $input[$field] ?? '';
+                if ($field === 'card_visible') {
+                    $section[$field] = array_key_exists($field, $input) ? (bool) $input[$field] : $section[$field];
+                } else {
+                    $section[$field] = $input[$field] ?? '';
+                }
             }
 
             $page['sections'][$sectionKey] = $section;

@@ -17,7 +17,7 @@
 
     <div>
         <label for="judul" class="mb-1 block text-sm font-bold text-slate-700">
-            {{ $item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN ? 'Nama jadwal / keterangan' : 'Nama kegiatan / keperluan' }}
+            {{ $item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN ? 'Nama pengguna / kelompok' : 'Nama kegiatan / keperluan' }}
             <span class="text-red-600">*</span>
         </label>
         <input id="judul" name="judul" required maxlength="180" value="{{ old('judul', $item->judul) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-red-500 focus:ring-red-500">
@@ -26,33 +26,28 @@
 
     <div class="grid gap-5 sm:grid-cols-2">
         <div>
-            <label for="lokasi" class="mb-1 block text-sm font-bold text-slate-700">Lokasi <span class="text-red-600">*</span></label>
+            <label for="lokasi" class="mb-1 block text-sm font-bold text-slate-700">{{ $item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN ? 'Tempat latihan' : 'Lokasi' }} <span class="text-red-600">*</span></label>
+            <input id="lokasi" name="lokasi" required maxlength="180" value="{{ old('lokasi', $item->lokasi) }}" placeholder="Contoh: GOR KONI Klaten" class="w-full rounded-lg border-slate-300 text-sm focus:border-red-500 focus:ring-red-500">
             @if($item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN)
-                <select id="lokasi" name="lokasi" required class="w-full rounded-lg border-slate-300 text-sm focus:border-red-500 focus:ring-red-500">
-                    @foreach(['Saroga 1', 'Saroga 2'] as $location)
-                        <option value="{{ $location }}" @selected(old('lokasi', $item->lokasi) === $location)>{{ $location }}</option>
-                    @endforeach
-                </select>
-            @else
-                <input id="lokasi" name="lokasi" required maxlength="180" value="{{ old('lokasi', $item->lokasi) }}" placeholder="Contoh: GOR KONI Klaten" class="w-full rounded-lg border-slate-300 text-sm focus:border-red-500 focus:ring-red-500">
+                <p class="mt-1 text-xs text-slate-500">Gunakan penulisan yang sama untuk menggabungkan jadwal dalam satu tabel tempat.</p>
             @endif
             @error('lokasi')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
 
+        @if($item->jenis !== \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN)
         <div>
             <label for="tanggal_mulai" class="mb-1 block text-sm font-bold text-slate-700">
-                {{ $item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN ? 'Tanggal awal minggu' : 'Tanggal mulai peminjaman' }}
+                Tanggal mulai peminjaman
                 <span class="text-red-600">*</span>
             </label>
             <input type="date" id="tanggal_mulai" name="tanggal_mulai" required value="{{ old('tanggal_mulai', $item->tanggal_mulai?->format('Y-m-d')) }}" class="w-full rounded-lg border-slate-300 text-sm">
-            @if($item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN)
-                <p class="mt-1 text-xs text-slate-500">Periode jadwal otomatis berlaku selama 7 hari.</p>
-            @endif
             @error('tanggal_mulai')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
+        @endif
     </div>
 
     @if($item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN)
+        <p class="text-sm text-slate-500">Jadwal berulang setiap minggu dan tetap tampil sampai disembunyikan atau diubah.</p>
         <fieldset>
             <legend class="mb-2 block text-sm font-bold text-slate-700">Hari latihan <span class="text-red-600">*</span></legend>
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">

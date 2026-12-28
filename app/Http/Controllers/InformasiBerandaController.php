@@ -47,9 +47,9 @@ class InformasiBerandaController extends Controller
         unset($validated['jenis']);
 
         if ($jenis === InformasiBeranda::TYPE_JADWAL_LATIHAN) {
-            $validated['tanggal_selesai'] = CarbonImmutable::parse($validated['tanggal_mulai'])
-                ->addDays(6)
-                ->toDateString();
+            // Legacy date columns are required but do not control recurring schedules.
+            $validated['tanggal_mulai'] = now()->toDateString();
+            $validated['tanggal_selesai'] = $validated['tanggal_mulai'];
         } else {
             $validated['hari_latihan'] = null;
         }
@@ -77,11 +77,7 @@ class InformasiBerandaController extends Controller
     {
         $validated = $this->validatedData($request, $informasiBeranda);
 
-        if ($informasiBeranda->jenis === InformasiBeranda::TYPE_JADWAL_LATIHAN) {
-            $validated['tanggal_selesai'] = CarbonImmutable::parse($validated['tanggal_mulai'])
-                ->addDays(6)
-                ->toDateString();
-        } else {
+        if ($informasiBeranda->jenis !== InformasiBeranda::TYPE_JADWAL_LATIHAN) {
             $validated['hari_latihan'] = null;
         }
 
@@ -114,12 +110,12 @@ class InformasiBerandaController extends Controller
 
         $rules = [
             'judul' => ['required', 'string', 'max:180'],
-            'lokasi' => $isJadwalLatihan
-                ? ['required', 'string', Rule::in(['Saroga 1', 'Saroga 2'])]
-                : ['required', 'string', 'max:180'],
-            'tanggal_mulai' => ['required', 'date'],
+            'lokasi' => ['required', 'string', 'max:180'],
+            'tanggal_mulai' => $isJadwalLatihan
+                ? ['exclude']
+                : ['required', 'date'],
             'tanggal_selesai' => $isJadwalLatihan
-                ? ['prohibited']
+                ? ['exclude']
                 : ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'hari_latihan' => $isJadwalLatihan
                 ? ['required', 'array', 'min:1']

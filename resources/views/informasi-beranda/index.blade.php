@@ -12,7 +12,7 @@
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
             <h2 class="text-xl font-black text-slate-900">Informasi beranda KONI</h2>
-            <p class="mt-1 text-sm text-slate-500">Kelola jadwal penggunaan tempat latihan mingguan Saroga dan informasi peminjaman tempat untuk ditampilkan di beranda publik.</p>
+            <p class="mt-1 text-sm text-slate-500">Kelola jadwal penggunaan tempat latihan mingguan dan informasi peminjaman tempat untuk ditampilkan di beranda publik.</p>
         </div>
         <div class="flex flex-col gap-2 sm:flex-row">
             <a href="{{ route($routePrefix.'.informasi-beranda.create', ['jenis' => \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN]) }}" class="rounded-xl bg-[#D71920] px-4 py-3 text-center text-sm font-bold text-white hover:bg-[#B9151B]">+ Jadwal Penggunaan Tempat Latihan</a>
@@ -39,9 +39,11 @@
                                 <p class="mt-1 text-xs text-slate-500">{{ $typeLabels[$item->jenis] ?? $item->jenis }} · {{ $item->lokasi }}</p>
                             </td>
                             <td class="whitespace-nowrap px-5 py-4 text-slate-600">
-                                {{ $item->tanggal_mulai?->translatedFormat('d M Y') }}–{{ $item->tanggal_selesai?->translatedFormat('d M Y') }}
                                 @if($item->jenis === \App\Models\InformasiBeranda::TYPE_JADWAL_LATIHAN)
-                                    <span class="block text-xs text-slate-400">{{ collect($item->hari_latihan ?? [])->map(fn ($day) => $dayOptions[$day] ?? $day)->join(', ') }}</span>
+                                    <span class="block">{{ collect($item->hari_latihan ?? [])->map(fn ($day) => $dayOptions[$day] ?? $day)->join(', ') }}</span>
+                                    <span class="block text-xs text-slate-500">{{ substr((string) $item->waktu_mulai, 0, 5) }}–{{ substr((string) $item->waktu_selesai, 0, 5) }}</span>
+                                @else
+                                    {{ $item->tanggal_mulai?->translatedFormat('d M Y') }}–{{ $item->tanggal_selesai?->translatedFormat('d M Y') }}
                                 @endif
                             </td>
                             <td class="px-5 py-4">

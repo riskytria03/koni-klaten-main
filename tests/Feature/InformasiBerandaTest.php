@@ -34,29 +34,35 @@ class InformasiBerandaTest extends TestCase
 
     public function test_staff_can_publish_a_weekly_fitness_schedule_on_the_homepage(): void
     {
+        $this->travelTo(now()->setDate(2026, 4, 13)->startOfDay());
         $staff = $this->userWithRole('staff_koni');
-        $startDate = now()->toDateString();
-
         $this->actingAs($staff)
             ->get(route('staff.informasi-beranda.index'))
             ->assertOk()
             ->assertSee('Informasi beranda KONI');
 
         $this->actingAs($staff)
+            ->get(route('staff.informasi-beranda.create', ['jenis' => InformasiBeranda::TYPE_JADWAL_LATIHAN]))
+            ->assertOk()
+            ->assertSee('Nama pengguna / kelompok')
+            ->assertSee('<input id="lokasi" name="lokasi"', false)
+            ->assertDontSee('name="tanggal_mulai"', false)
+            ->assertDontSee('name="tanggal_selesai"', false);
+
+        $this->actingAs($staff)
             ->post(route('staff.informasi-beranda.store'), [
                 'jenis' => InformasiBeranda::TYPE_JADWAL_LATIHAN,
                 'judul' => 'Latihan kebugaran pagi',
-                'lokasi' => 'Saroga 1',
-                'tanggal_mulai' => $startDate,
+                'lokasi' => 'Lapangan Atletik Klaten',
                 'hari_latihan' => ['senin', 'rabu', 'jumat'],
                 'waktu_mulai' => '06:00',
                 'waktu_selesai' => '07:30',
                 'is_published' => '1',
             ])
-            ->assertRedirect(route('staff.informasi-beranda.index'));
+            ->assertRedirect(route('staff.informasi-beranda.index'))
+            ->assertSessionHasNoErrors();
 
         $schedule = InformasiBeranda::query()->where('judul', 'Latihan kebugaran pagi')->firstOrFail();
-        $this->assertSame(now()->addDays(6)->toDateString(), $schedule->tanggal_selesai->toDateString());
         $this->assertSame(['senin', 'rabu', 'jumat'], $schedule->hari_latihan);
         $this->assertDatabaseHas('informasi_berandas', [
             'id' => $schedule->id,
@@ -65,9 +71,16 @@ class InformasiBerandaTest extends TestCase
 
         $this->get(route('public.home'))
             ->assertOk()
+            ->assertSee('aria-label="Jadwal latihan mingguan - Lapangan Atletik Klaten"', false)
             ->assertSee('Latihan kebugaran pagi')
-            ->assertSee('Saroga 1')
-            ->assertSee('06:00–07:30');
+            ->assertSee('Lapangan Atletik Klaten')
+            ->assertSeeInOrder(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'])
+            ->assertSee('06:00–07:30')
+            ->assertDontSee('13 Apr')
+            ->assertDontSee('19 Apr');
+
+        $this->travel(2)->years();
+        $this->get(route('public.home'))->assertOk()->assertSee('Latihan kebugaran pagi');
     }
 
     public function test_admin_can_publish_a_monthly_venue_booking_on_the_homepage(): void
@@ -99,6 +112,138 @@ class InformasiBerandaTest extends TestCase
             ->assertOk()
             ->assertSee('Latihan gabungan cabang olahraga')
             ->assertSee('GOR KONI Klaten');
+    }
+
+    public function test_weekly_schedule_table_includes_old_published_schedules_and_excludes_drafts(): void
+    {
+        $this->travelTo(now()->setDate(2026, 4, 13)->startOfDay());
+
+        foreach ([
+            ['judul' => 'Latihan aktif', 'tanggal_mulai' => '2026-04-13', 'tanggal_selesai' => '2026-04-19', 'is_published' => true],
+            ['judul' => 'Latihan kedaluwarsa', 'tanggal_mulai' => '2026-04-06', 'tanggal_selesai' => '2026-04-12', 'is_published' => true],
+            ['judul' => 'Latihan draft', 'tanggal_mulai' => '2026-04-13', 'tanggal_selesai' => '2026-04-19', 'is_published' => false],
+        ] as $schedule) {
+            InformasiBeranda::create($schedule + [
+                'jenis' => InformasiBeranda::TYPE_JADWAL_LATIHAN,
+                'lokasi' => 'Saroga',
+                'hari_latihan' => ['senin'],
+                'waktu_mulai' => '06:00',
+                'waktu_selesai' => '07:30',
+            ]);
+        }
+
+        $this->get(route('public.home'))
+            ->assertOk()
+            ->assertSee('Latihan aktif')
+            ->assertSee('Latihan kedaluwarsa')
+            ->assertDontSee('Latihan draft');
+    }
+
+    public function test_admin_can_edit_and_hide_a_weekly_schedule_without_dates(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $schedule = InformasiBeranda::create([
+            'jenis' => InformasiBeranda::TYPE_JADWAL_LATIHAN,
+            'judul' => 'Jadwal lama',
+            'lokasi' => 'Saroga 1',
+            'tanggal_mulai' => '2025-01-01',
+            'tanggal_selesai' => '2025-01-07',
+            'hari_latihan' => ['senin'],
+            'waktu_mulai' => '06:00',
+            'waktu_selesai' => '07:30',
+            'is_published' => true,
+        ]);
+
+        $this->actingAs($admin)->get(route('admin.informasi-beranda.edit', $schedule))
+            ->assertOk()
+            ->assertDontSee('name="tanggal_mulai"', false)
+            ->assertDontSee('name="tanggal_selesai"', false);
+        $this->actingAs($admin)->put(route('admin.informasi-beranda.update', $schedule), [
+            'judul' => 'Jadwal diperbarui',
+            'lokasi' => 'Lapangan Tenis',
+            'hari_latihan' => ['selasa'],
+            'waktu_mulai' => '08:00',
+            'waktu_selesai' => '09:00',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $schedule->refresh();
+        $this->assertSame('Lapangan Tenis', $schedule->lokasi);
+        $this->assertSame('2025-01-01', $schedule->tanggal_mulai->toDateString());
+        $this->assertSame('2025-01-07', $schedule->tanggal_selesai->toDateString());
+        $this->assertFalse($schedule->is_published);
+        $this->get(route('public.home'))->assertOk()->assertDontSee('Jadwal diperbarui');
+
+        $this->actingAs($admin)->put(route('admin.informasi-beranda.update', $schedule), [
+            'judul' => 'Jadwal diperbarui',
+            'lokasi' => 'Lapangan Tenis',
+            'hari_latihan' => ['selasa'],
+            'waktu_mulai' => '08:00',
+            'waktu_selesai' => '09:00',
+            'is_published' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get(route('public.home'))->assertOk()->assertSee('Jadwal diperbarui')->assertSee('Selasa')->assertSee('08:00–09:00');
+    }
+
+    public function test_all_published_weekly_schedules_are_shown(): void
+    {
+        for ($number = 1; $number <= 7; $number++) {
+            InformasiBeranda::create([
+                'jenis' => InformasiBeranda::TYPE_JADWAL_LATIHAN,
+                'judul' => 'Jadwal nomor '.$number,
+                'lokasi' => 'Saroga 1',
+                'tanggal_mulai' => '2025-01-01',
+                'tanggal_selesai' => '2025-01-07',
+                'hari_latihan' => ['senin'],
+                'waktu_mulai' => '06:00',
+                'waktu_selesai' => '07:30',
+                'is_published' => true,
+            ]);
+        }
+
+        $this->get(route('public.home'))->assertOk()->assertSee('Jadwal nomor 7');
+    }
+
+    public function test_weekly_schedule_groups_each_location_and_places_users_in_the_correct_day_and_time_cells(): void
+    {
+        $schedules = [
+            ['lokasi' => 'GOR Selatan', 'judul' => 'Tim A', 'hari_latihan' => ['senin', 'rabu'], 'waktu_mulai' => '06:00', 'waktu_selesai' => '07:30'],
+            ['lokasi' => 'GOR Selatan', 'judul' => 'Tim B', 'hari_latihan' => ['senin'], 'waktu_mulai' => '06:00', 'waktu_selesai' => '07:30'],
+            ['lokasi' => 'GOR Selatan', 'judul' => 'Tim C', 'hari_latihan' => ['selasa'], 'waktu_mulai' => '08:00', 'waktu_selesai' => '09:00'],
+            ['lokasi' => 'Lapangan Timur', 'judul' => 'Tim D', 'hari_latihan' => ['minggu'], 'waktu_mulai' => '06:00', 'waktu_selesai' => '07:30'],
+            ['lokasi' => 'Lapangan Timur', 'judul' => 'Draft Rahasia', 'hari_latihan' => ['senin'], 'waktu_mulai' => '06:00', 'waktu_selesai' => '07:30', 'is_published' => false],
+        ];
+
+        foreach ($schedules as $schedule) {
+            InformasiBeranda::create($schedule + [
+                'jenis' => InformasiBeranda::TYPE_JADWAL_LATIHAN,
+                'tanggal_mulai' => '2025-01-01',
+                'tanggal_selesai' => '2025-01-07',
+                'is_published' => true,
+            ]);
+        }
+
+        $response = $this->get(route('public.home'))->assertOk()->assertDontSee('Draft Rahasia');
+        $document = new \DOMDocument;
+        $previousLibxmlErrors = libxml_use_internal_errors(true);
+        $loaded = $document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousLibxmlErrors);
+        $this->assertTrue($loaded);
+        $xpath = new \DOMXPath($document);
+        $south = '//table[@aria-label="Jadwal latihan mingguan - GOR Selatan"]';
+        $east = '//table[@aria-label="Jadwal latihan mingguan - Lapangan Timur"]';
+
+        $this->assertSame(1, $xpath->query($south)->length);
+        $this->assertSame(1, $xpath->query($east)->length);
+        $this->assertSame(8, $xpath->query($south.'/thead/tr/th')->length);
+        $this->assertSame('Waktu', trim($xpath->query($south.'/thead/tr/th[1]')->item(0)->textContent));
+        $this->assertSame('Senin', trim($xpath->query($south.'/thead/tr/th[2]')->item(0)->textContent));
+        $this->assertSame('Minggu', trim($xpath->query($south.'/thead/tr/th[8]')->item(0)->textContent));
+        $this->assertSame(1, $xpath->query($south.'/tbody/tr[th="06:00–07:30"]/td[1][.//p[text()="Tim A"] and .//p[text()="Tim B"]]')->length);
+        $this->assertSame(1, $xpath->query($south.'/tbody/tr[th="06:00–07:30"]/td[3][.//p[text()="Tim A"]]')->length);
+        $this->assertSame(1, $xpath->query($south.'/tbody/tr[th="08:00–09:00"]/td[2][.//p[text()="Tim C"]]')->length);
+        $this->assertSame(1, $xpath->query($east.'/tbody/tr[th="06:00–07:30"]/td[7][.//p[text()="Tim D"]]')->length);
+        $this->assertSame(0, $xpath->query($south.'//p[text()="Tim D"]')->length);
     }
 
     public function test_monthly_booking_longer_than_one_month_is_rejected(): void

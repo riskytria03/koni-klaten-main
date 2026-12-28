@@ -13,6 +13,7 @@
         'button_target' => 'Tujuan tombol',
         'secondary_button_label' => 'Teks tombol kedua',
         'secondary_button_target' => 'Tujuan tombol kedua',
+        'card_visible' => 'Tampilkan kotak Portal Olahraga di website publik',
         'card_eyebrow' => 'Label kartu statistik',
         'card_title' => 'Judul kartu statistik',
         'card_footer_eyebrow' => 'Label bagian bawah kartu',
@@ -257,16 +258,24 @@
                                     @if(in_array($selectedPage, ['cabor_detail', 'agenda_detail', 'berita_detail', 'dokumentasi_detail'], true) && $sectionKey === 'hero' && in_array($field, ['title', 'description'], true))
                                         @php($displayFieldLabel .= ' pengganti (opsional, kosong = gunakan data asli)')
                                     @endif
-                                    <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
-                                    @if(in_array($field, ['button_target', 'secondary_button_target'], true))
+                                    @if($field === 'card_visible')
+                                        <input type="hidden" name="sections[{{ $sectionKey }}][{{ $field }}]" value="0">
+                                        <label for="{{ $sectionKey }}-{{ $field }}" class="flex items-center gap-2 text-xs font-bold text-gray-700">
+                                            <input id="{{ $sectionKey }}-{{ $field }}" type="checkbox" name="sections[{{ $sectionKey }}][{{ $field }}]" value="1" @checked((bool) $fieldValue) class="rounded border-gray-300 text-red-600 focus:ring-red-500">
+                                            {{ $displayFieldLabel }}
+                                        </label>
+                                    @elseif(in_array($field, ['button_target', 'secondary_button_target'], true))
+                                        <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
                                         <select id="{{ $sectionKey }}-{{ $field }}" name="sections[{{ $sectionKey }}][{{ $field }}]" class="w-full rounded-lg border-gray-300 text-sm">
                                             @foreach($buttonTargets as $target => $targetLabel)
                                                 <option value="{{ $target }}" @selected($fieldValue === $target)>{{ $targetLabel }}</option>
                                             @endforeach
                                         </select>
                                     @elseif(in_array($field, ['description', 'card_footer_text', 'closing_text'], true))
+                                        <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
                                         <textarea id="{{ $sectionKey }}-{{ $field }}" name="sections[{{ $sectionKey }}][{{ $field }}]" rows="2" maxlength="3000" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis isi untuk bagian ini">{{ $fieldValue }}</textarea>
                                     @else
+                                        <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
                                         <input id="{{ $sectionKey }}-{{ $field }}" type="text" name="sections[{{ $sectionKey }}][{{ $field }}]" value="{{ $fieldValue }}" maxlength="{{ $fieldMaxLength }}" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis {{ strtolower($fieldLabels[$field] ?? $field) }}">
                                     @endif
                                     @error('sections.'.$sectionKey.'.'.$field)<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror

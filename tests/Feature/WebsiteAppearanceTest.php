@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CabangOlahraga;
 use App\Models\DashboardSetting;
+use App\Models\ProfilKoni;
 use App\Models\User;
 use App\Models\WebsiteAppearanceSetting;
 use Database\Seeders\RoleSeeder;
@@ -58,6 +59,61 @@ class WebsiteAppearanceTest extends TestCase
             'button_text_color' => $page['button_text_color'],
             'sections' => $page['sections'],
         ];
+    }
+
+    public function test_admin_can_control_homepage_portal_card_visibility(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        ProfilKoni::current()->update(['logo_path' => 'portal-logo-test.png']);
+        $payload = $this->appearancePayload();
+        $payload['sections']['hero']['card_title'] = 'Ringkasan Portal Khusus';
+        $payload['sections']['hero']['card_cabor_label'] = 'Jumlah cabor khusus kartu';
+        $payload['sections']['hero']['card_visible'] = '1';
+        $payload['intent'] = 'publish';
+
+        $this->actingAs($admin)->get(route('admin.website-appearance.edit', ['page' => 'home']))
+            ->assertOk()
+            ->assertSee('Tampilkan kotak Portal Olahraga di website publik');
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasNoErrors();
+        $visibleResponse = $this->get(route('public.home'))->assertOk()->assertSee('Ringkasan Portal Khusus');
+        preg_match('~<section class="public-page-hero\b.*?</section>~s', $visibleResponse->getContent(), $visibleHero);
+        $this->assertNotEmpty($visibleHero);
+        $this->assertStringContainsString('portal-logo-test.png', $visibleHero[0]);
+        $this->assertStringContainsString('Jumlah cabor khusus kartu', $visibleHero[0]);
+
+        $payload['sections']['hero']['card_visible'] = '0';
+        $payload['intent'] = 'save';
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasNoErrors();
+        $this->get(route('public.home'))->assertOk()->assertSee('Ringkasan Portal Khusus');
+        $hiddenResponse = $this->get(route('public.home').'?appearance_preview=1')->assertOk()->assertDontSee('Ringkasan Portal Khusus');
+        preg_match('~<section class="public-page-hero\b.*?</section>~s', $hiddenResponse->getContent(), $hiddenHero);
+        $this->assertNotEmpty($hiddenHero);
+        $this->assertStringNotContainsString('portal-logo-test.png', $hiddenHero[0]);
+        $this->assertStringNotContainsString('Jumlah cabor khusus kartu', $hiddenHero[0]);
+        $this->assertStringContainsString($payload['sections']['hero']['title'], $hiddenHero[0]);
+
+        unset($payload['sections']['hero']['card_visible']);
+        $payload['intent'] = 'publish';
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasNoErrors();
+        $this->get(route('public.home'))->assertOk()->assertDontSee('Ringkasan Portal Khusus');
+
+        $payload['sections']['hero']['card_visible'] = '1';
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasNoErrors();
+        $this->get(route('public.home'))->assertOk()->assertSee('Ringkasan Portal Khusus');
+    }
+
+    public function test_portal_card_visibility_rejects_invalid_values(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $payload = $this->appearancePayload();
+        $payload['sections']['hero']['card_visible'] = 'invalid';
+
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasErrors('sections.hero.card_visible');
     }
 
     public function test_admin_can_save_separate_public_page_backdrops_as_draft_and_preview_them(): void

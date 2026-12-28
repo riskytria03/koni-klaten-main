@@ -23,11 +23,15 @@ class PublicPortalController extends Controller
         $weeklySchedules = InformasiBeranda::query()
             ->published()
             ->where('jenis', InformasiBeranda::TYPE_JADWAL_LATIHAN)
-            ->whereDate('tanggal_mulai', '<=', $today->copy()->addDays(7))
-            ->whereDate('tanggal_selesai', '>=', $today->toDateString())
-            ->orderBy('tanggal_mulai')
-            ->limit(6)
-            ->get();
+            ->orderBy('lokasi')
+            ->orderBy('waktu_mulai')
+            ->orderBy('waktu_selesai')
+            ->orderBy('judul')
+            ->get()
+            ->groupBy(fn (InformasiBeranda $schedule) => trim($schedule->lokasi))
+            ->map(fn ($schedules) => $schedules->groupBy(
+                fn (InformasiBeranda $schedule) => substr((string) $schedule->waktu_mulai, 0, 5).'–'.substr((string) $schedule->waktu_selesai, 0, 5)
+            )->sortKeys());
 
         $venueBookings = InformasiBeranda::query()
             ->published()
