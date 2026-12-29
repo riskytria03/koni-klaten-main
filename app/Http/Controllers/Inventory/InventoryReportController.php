@@ -13,9 +13,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InventoryReportController extends Controller
 {
-    public function __construct(private readonly InventoryAccess $access)
-    {
-    }
+    public function __construct(private readonly InventoryAccess $access) {}
 
     public function index(Request $request): View
     {
@@ -108,7 +106,7 @@ class InventoryReportController extends Controller
 
         $query = $this->access->visibleItemsQuery($request->user());
 
-        if (!empty($filters['q'])) {
+        if (! empty($filters['q'])) {
             $search = trim($filters['q']);
 
             $query->where(function ($builder) use ($search): void {
@@ -117,15 +115,15 @@ class InventoryReportController extends Controller
             });
         }
 
-        if (!empty($filters['kondisi'])) {
+        if (! empty($filters['kondisi'])) {
             $query->where('inventory_items.kondisi', $filters['kondisi']);
         }
 
-        if (!empty($filters['cabor_id']) && !$request->user()->hasRole('admin_cabor')) {
+        if (! empty($filters['cabor_id']) && ! $request->user()->isCaborManager()) {
             $query->where('inventory_items.cabang_olahraga_id', $filters['cabor_id']);
         }
 
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('inventory_items.inventory_category_id', $filters['category_id']);
         }
 
@@ -135,6 +133,7 @@ class InventoryReportController extends Controller
     private function safeCsv(?string $value): string
     {
         $value = trim((string) $value);
+
         return preg_match('/^[=+@\-\t\r]/', $value) ? "'".$value : $value;
     }
 }

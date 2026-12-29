@@ -22,9 +22,7 @@ use Throwable;
 
 class InventoryController extends Controller
 {
-    public function __construct(private readonly InventoryAccess $access)
-    {
-    }
+    public function __construct(private readonly InventoryAccess $access) {}
 
     public function index(Request $request): View
     {
@@ -43,7 +41,7 @@ class InventoryController extends Controller
         $cabor = $user->cabangOlahraga;
         $baseQuery = $this->access->visibleItemsQuery($user);
 
-        if (!empty($validated['q'])) {
+        if (! empty($validated['q'])) {
             $search = trim($validated['q']);
             $baseQuery->where(function ($query) use ($search): void {
                 $query->where('nama_barang', 'like', "%{$search}%")
@@ -53,16 +51,16 @@ class InventoryController extends Controller
         }
 
         foreach (['kondisi', 'status'] as $filter) {
-            if (!empty($validated[$filter])) {
+            if (! empty($validated[$filter])) {
                 $baseQuery->where($filter, $validated[$filter]);
             }
         }
 
-        if (!empty($validated['category_id'])) {
+        if (! empty($validated['category_id'])) {
             $baseQuery->where('inventory_category_id', $validated['category_id']);
         }
 
-        if (!empty($validated['cabor_id']) && !$user->hasRole('admin_cabor')) {
+        if (! empty($validated['cabor_id']) && ! $user->isCaborManager()) {
             $baseQuery->where('cabang_olahraga_id', $validated['cabor_id']);
         }
 
@@ -278,10 +276,11 @@ class InventoryController extends Controller
             }
 
             $lockedItem->delete();
+
             return true;
         });
 
-        if (!$archived) {
+        if (! $archived) {
             return back()->with('error', 'Barang tidak dapat diarsipkan selama masih dipinjam.');
         }
 
@@ -351,8 +350,9 @@ class InventoryController extends Controller
 
     private function resolveCaborId(Request $request, array $validated): ?int
     {
-        if ($request->user()->hasRole('admin_cabor')) {
+        if ($request->user()->isCaborManager()) {
             abort_unless($request->user()->cabang_olahraga_id !== null, 403);
+
             return (int) $request->user()->cabang_olahraga_id;
         }
 

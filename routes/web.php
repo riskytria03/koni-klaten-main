@@ -160,7 +160,7 @@ Route::middleware('auth')->group(function () {
             return redirect()->route('dashboard.staff-koni');
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             return redirect()->route('dashboard.admin-cabor');
         }
 
@@ -208,7 +208,7 @@ Route::middleware('auth')->group(function () {
         [CaborPanelController::class, 'dashboard']
     )
         ->middleware([
-            'role:admin_cabor',
+            'role:admin_cabor|pengurus',
             'milik_cabor',
         ])
         ->name('dashboard.admin-cabor');
@@ -372,7 +372,7 @@ Route::middleware(['auth', 'role:admin_koni'])
         Route::post('/absensi/{attendanceSession}/tutup', [AttendanceSessionController::class, 'close'])->whereNumber('attendanceSession')->name('absensi.close');
     });
 
-Route::middleware(['auth', 'role:admin_koni|ketua_koni|sekretaris_koni|staff_koni|admin_cabor'])
+Route::middleware(['auth', 'role:admin_koni|ketua_koni|sekretaris_koni|staff_koni|admin_cabor|pengurus'])
     ->prefix('arsip-dokumen')
     ->name('arsip-dokumen.')
     ->group(function () {
@@ -436,7 +436,7 @@ Route::middleware(['auth', 'role:sekretaris_koni'])
 
 Route::middleware([
     'auth',
-    'role:admin_cabor',
+    'role:admin_cabor|pengurus',
     'milik_cabor',
 ])
     ->prefix('cabor')

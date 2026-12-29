@@ -30,7 +30,7 @@
     $canLeadershipReply = auth()->user()->hasAnyRole(['ketua_koni', 'sekretaris_koni'])
         && in_array($prefix, ['admin', 'sekretaris'], true);
     $leadershipReplyRole = auth()->user()->hasRole('ketua_koni') ? 'Ketua KONI' : 'Sekretaris KONI';
-    $canCreateReply = auth()->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor'])
+    $canCreateReply = auth()->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus'])
         && $surat->jenis_surat !== 'balasan';
     $decisionRoute = $routeBase.'.keputusan';
     $decisionRoleLabel = match ($surat->decision_by_role) {

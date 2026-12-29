@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Models\CustomField;
 use App\Http\Controllers\Controller;
 use App\Models\Atlet;
+use App\Models\CustomField;
 use App\Models\Pelatih;
 use App\Models\ProfileChangeRequest;
+use App\Support\ProfileChanges\ProfileChangeFileManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
-use App\Support\ProfileChanges\ProfileChangeFileManager;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProfileChangeRequestController extends Controller
 {
@@ -59,7 +59,7 @@ class ProfileChangeRequestController extends Controller
                 ->get(),
         ]);
     }
-    
+
     public function decide(
         Request $request,
         ProfileChangeRequest $profileChangeRequest
@@ -104,7 +104,7 @@ class ProfileChangeRequestController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                if (!$change->isPending()) {
+                if (! $change->isPending()) {
                     abort(409, 'Pengajuan ini sudah pernah diproses.');
                 }
 
@@ -161,15 +161,15 @@ class ProfileChangeRequestController extends Controller
                         $promotedDocuments['custom_data'];
 
                     // Pindahkan foto profil ke penyimpanan foto yang sudah digunakan.
-                    if (!empty($updates['foto_path'])) {
+                    if (! empty($updates['foto_path'])) {
                         $temporaryPhoto = $updates['foto_path'];
 
                         $temporaryPrefix =
                             'profile-change-requests/'.$change->entity_type.'/';
 
                         if (
-                            !is_string($temporaryPhoto)
-                            || !str_starts_with(
+                            ! is_string($temporaryPhoto)
+                            || ! str_starts_with(
                                 $temporaryPhoto,
                                 $temporaryPrefix
                             )
@@ -182,7 +182,7 @@ class ProfileChangeRequestController extends Controller
                         $source = Storage::disk('local');
                         $destination = Storage::disk('public');
 
-                        if (!$source->exists($temporaryPhoto)) {
+                        if (! $source->exists($temporaryPhoto)) {
                             throw new RuntimeException(
                                 'Foto pengajuan tidak ditemukan.'
                             );
@@ -201,7 +201,7 @@ class ProfileChangeRequestController extends Controller
                         }
 
                         try {
-                            if (!$destination->put($newPhotoPath, $stream)) {
+                            if (! $destination->put($newPhotoPath, $stream)) {
                                 throw new RuntimeException(
                                     'Foto profil gagal dipindahkan.'
                                 );
@@ -219,7 +219,7 @@ class ProfileChangeRequestController extends Controller
                     $profile->update($updates);
 
                     // Nama akun mengikuti nama profil.
-                    // Email login tidak diubah.
+                    // Username login tidak diubah.
                     if ($profile->user) {
                         $profile->user->update([
                             'name' => $profile->nama_lengkap,
@@ -236,7 +236,7 @@ class ProfileChangeRequestController extends Controller
             });
         } catch (\Throwable $exception) {
             // Bersihkan dokumen permanen jika transaksi database gagal.
-            if (!empty($promotedDocuments['permanent_paths'])) {
+            if (! empty($promotedDocuments['permanent_paths'])) {
                 $fileManager->deletePaths(
                     $promotedDocuments['permanent_paths'],
                     ['profile-documents/']
@@ -256,7 +256,7 @@ class ProfileChangeRequestController extends Controller
             $fileManager->deleteFiles($cleanupData);
 
             // Hapus dokumen lama yang berhasil diganti.
-            if (!empty($promotedDocuments['old_paths'])) {
+            if (! empty($promotedDocuments['old_paths'])) {
                 $fileManager->deletePaths(
                     $promotedDocuments['old_paths'],
                     ['profile-documents/']

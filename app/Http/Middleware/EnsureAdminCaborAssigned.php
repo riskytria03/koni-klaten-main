@@ -14,13 +14,13 @@ class EnsureAdminCaborAssigned
     ): Response {
         $user = $request->user();
 
-        if (!$user || !$user->hasRole('admin_cabor')) {
-            abort(403, 'Akses hanya untuk Admin Cabor.');
+        if (! $user || ! $user->isCaborManager()) {
+            abort(403, 'Akses hanya untuk Admin Cabor atau Pengurus Cabor.');
         }
 
         $cabor = $user->cabangOlahraga;
 
-        if (!$cabor) {
+        if (! $cabor) {
             abort(
                 403,
                 'Akun belum terhubung dengan cabang olahraga.'

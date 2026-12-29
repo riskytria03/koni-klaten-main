@@ -69,7 +69,7 @@ class SuratController extends Controller
     public function create(Request $request): View
     {
         $prefix = $this->routePrefix($request);
-        abort_unless($request->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor']), 403);
+        abort_unless($request->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus']), 403);
         abort_unless($prefix !== 'cabor' || $request->user()->cabangOlahraga, 403, 'Akun Admin Cabor belum terhubung dengan cabang olahraga.');
 
         return view('surat.create', $this->viewData($request) + [
@@ -747,7 +747,7 @@ class SuratController extends Controller
     {
         $prefix = $this->routePrefix($request);
         $user = $request->user();
-        $isCabor = $prefix === 'cabor' && $user->hasRole('admin_cabor');
+        $isCabor = $prefix === 'cabor' && $user->isCaborManager();
         $isKetua = $prefix === 'admin' && $user->hasRole('ketua_koni');
         $isSekretaris = $prefix === 'sekretaris' && $user->hasRole('sekretaris_koni');
 
@@ -769,9 +769,12 @@ class SuratController extends Controller
             'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240', 'required_without:body'],
         ]);
 
-        $senderRole = $isCabor ? 'admin_cabor' : ($isKetua ? 'ketua_koni' : 'sekretaris_koni');
+        $senderRole = $isCabor
+            ? ($user->hasRole('pengurus') ? 'pengurus' : 'admin_cabor')
+            : ($isKetua ? 'ketua_koni' : 'sekretaris_koni');
         $senderLabel = match ($senderRole) {
             'admin_cabor' => 'Admin Cabor',
+            'pengurus' => 'Pengurus Cabor',
             'ketua_koni' => 'Ketua KONI',
             'sekretaris_koni' => 'Sekretaris KONI',
         };
@@ -829,7 +832,7 @@ class SuratController extends Controller
             }
         } else {
             WorkflowNotifier::toUser($surat->staff, $notificationTitle, $notificationBody, $staffNotificationUrl, 'persuratan', $user->id);
-            WorkflowNotifier::toRole('admin_cabor', $notificationTitle, $notificationBody, $caborNotificationUrl, 'persuratan', $surat->cabang_olahraga_id, $user->id);
+            WorkflowNotifier::toCaborAdmins($surat->cabang_olahraga_id, $notificationTitle, $notificationBody, $caborNotificationUrl, 'persuratan');
         }
 
         $redirectRoute = match ($prefix) {
@@ -955,7 +958,7 @@ class SuratController extends Controller
     private function authorizeLetterCreation(Request $request): void
     {
         $prefix = $this->routePrefix($request);
-        abort_unless($request->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor']), 403);
+        abort_unless($request->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus']), 403);
         abort_unless($prefix !== 'cabor' || $request->user()->cabangOlahraga, 403, 'Akun Admin Cabor belum terhubung dengan cabang olahraga.');
     }
 
@@ -998,14 +1001,13 @@ class SuratController extends Controller
         $surat->loadMissing('creator');
         $creator = $surat->creator;
 
-        if ($creator?->hasRole('admin_cabor') && $surat->cabang_olahraga_id) {
-            WorkflowNotifier::toRole(
-                'admin_cabor',
+        if ($creator?->isCaborManager() && $surat->cabang_olahraga_id) {
+            WorkflowNotifier::toCaborAdmins(
+                (int) $surat->cabang_olahraga_id,
                 $title,
                 $message,
                 route('cabor.surat.show', $surat, false),
                 $category,
-                $surat->cabang_olahraga_id,
                 $exceptUserId,
             );
 

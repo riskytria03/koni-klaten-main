@@ -58,7 +58,9 @@ class WorkflowNotifier
         string $message,
         string $url,
         string $category,
+        ?int $exceptUserId = null,
     ): void {
-        self::toRole('admin_cabor', $title, $message, $url, $category, $caborId);
+        self::toRole('admin_cabor', $title, $message, $url, $category, $caborId, $exceptUserId);
+        self::toRole('pengurus', $title, $message, $url, $category, $caborId, $exceptUserId);
     }
 }

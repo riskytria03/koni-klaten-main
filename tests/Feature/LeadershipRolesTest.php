@@ -27,6 +27,7 @@ class LeadershipRolesTest extends TestCase
             'sekretaris_koni',
             'staff_koni',
             'admin_cabor',
+            'pengurus',
             'atlet',
             'pelatih',
             'atlet_pelatih',
@@ -89,6 +90,7 @@ class LeadershipRolesTest extends TestCase
             $this->actingAs($admin)
                 ->post(route('admin.pengguna.store'), [
                     'name' => $name,
+                    'username' => $role === 'ketua_koni' ? 'ketua_uji' : 'sekretaris_uji',
                     'email' => $email,
                     'password' => 'Password123!',
                     'password_confirmation' => 'Password123!',
@@ -110,6 +112,7 @@ class LeadershipRolesTest extends TestCase
             ->post(route('admin.cabor.store'), [
                 'nama' => 'Karate Ketua KONI',
                 'admin_name' => 'Admin Karate',
+                'admin_username' => 'admin_karate_ketua',
                 'admin_email' => 'admin-karate-ketua@example.test',
                 'status' => 'aktif',
             ])

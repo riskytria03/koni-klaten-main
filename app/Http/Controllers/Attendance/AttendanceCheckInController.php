@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Attendance;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class AttendanceCheckInController extends Controller
         'ketua_koni',
         'sekretaris_koni',
         'admin_cabor',
+        'pengurus',
         'atlet',
         'pelatih',
         'atlet_pelatih',
@@ -205,12 +207,9 @@ class AttendanceCheckInController extends Controller
         }
 
         $message = match (true) {
-            $session->attendance_mode === 'training'
-                => 'Kehadiran latihan berhasil dicatat. Terima kasih.',
-            $action === 'check_in'
-                => 'Check-in berhasil dicatat. Jangan lupa melakukan check-out setelah kegiatan selesai.',
-            default
-                => 'Check-out berhasil dicatat. Terima kasih sudah mengikuti kegiatan.',
+            $session->attendance_mode === 'training' => 'Kehadiran latihan berhasil dicatat. Terima kasih.',
+            $action === 'check_in' => 'Check-in berhasil dicatat. Jangan lupa melakukan check-out setelah kegiatan selesai.',
+            default => 'Check-out berhasil dicatat. Terima kasih sudah mengikuti kegiatan.',
         };
 
         return redirect()->to($returnUrl)->with('success', $message);
@@ -230,7 +229,7 @@ class AttendanceCheckInController extends Controller
         // Tanda tangan diverifikasi kembali dengan tanggal yang benar.
         $payload = AttendanceSession::decodeDailyScanToken(
             $token,
-            \Carbon\Carbon::createFromFormat('Ymd', substr(
+            Carbon::createFromFormat('Ymd', substr(
                 explode('.', $token)[1] ?? '',
                 0,
                 8
@@ -297,7 +296,7 @@ class AttendanceCheckInController extends Controller
             return;
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             abort_unless(
                 (int) $user->cabang_olahraga_id === (int) $session->cabang_olahraga_id,
                 403,

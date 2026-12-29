@@ -27,6 +27,7 @@ class AttendanceSessionController extends Controller
         'ketua_koni',
         'sekretaris_koni',
         'admin_cabor',
+        'pengurus',
         'atlet',
         'pelatih',
     ];
@@ -70,7 +71,7 @@ class AttendanceSessionController extends Controller
             $session->setAttribute('qr_svg', QrCodeSvg::render($scanUrl));
         });
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             $sessionQuery->where('cabang_olahraga_id', $user->cabang_olahraga_id);
         } elseif ($this->isParticipant($user)) {
             $sessionQuery->where('status', 'open')
@@ -90,7 +91,7 @@ class AttendanceSessionController extends Controller
 
         if ($this->isParticipant($user)) {
             $recordsQuery->where('user_id', $user->id);
-        } elseif ($user->hasRole('admin_cabor')) {
+        } elseif ($user->isCaborManager()) {
             $recordsQuery->where('cabang_olahraga_id', $user->cabang_olahraga_id);
         }
 
@@ -99,7 +100,7 @@ class AttendanceSessionController extends Controller
                 $recordsQuery->where('role_snapshot', $filters['role']);
             }
 
-            if (! empty($filters['cabor_id']) && ! $user->hasRole('admin_cabor')) {
+            if (! empty($filters['cabor_id']) && ! $user->isCaborManager()) {
                 $recordsQuery->where('cabang_olahraga_id', $filters['cabor_id']);
             }
 
@@ -156,17 +157,17 @@ class AttendanceSessionController extends Controller
         $user = $request->user();
         abort_unless($this->canManage($user), 403);
 
-        $cabors = $user->hasRole('admin_cabor')
+        $cabors = $user->isCaborManager()
             ? CabangOlahraga::query()->whereKey($user->cabang_olahraga_id)->where('status', 'aktif')->orderBy('nama')->get()
             : CabangOlahraga::query()->where('status', 'aktif')->orderBy('nama')->get();
 
-        abort_if($user->hasRole('admin_cabor') && $cabors->isEmpty(), 403, 'Akun Admin Cabor belum terhubung dengan cabang olahraga aktif.');
+        abort_if($user->isCaborManager() && $cabors->isEmpty(), 403, 'Akun belum terhubung dengan cabang olahraga aktif.');
 
         return view('attendance.create', [
             'cabors' => $cabors,
             'routePrefix' => $this->routePrefix($user),
             'layout' => $this->layoutFor($user),
-            'isCaborAdmin' => $user->hasRole('admin_cabor'),
+            'isCaborAdmin' => $user->isCaborManager(),
             'roles' => self::SELECTABLE_ROLES,
             'roleLabels' => $this->roleLabels(),
         ]);
@@ -194,7 +195,7 @@ class AttendanceSessionController extends Controller
             ]);
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             abort_unless($user->cabang_olahraga_id, 403);
             $validated['cabang_olahraga_id'] = $user->cabang_olahraga_id;
         }
@@ -239,7 +240,7 @@ class AttendanceSessionController extends Controller
             ->with(['user', 'cabangOlahraga'])
             ->latest('checked_in_at');
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             $recordsQuery->where('cabang_olahraga_id', $user->cabang_olahraga_id);
         }
 
@@ -255,7 +256,7 @@ class AttendanceSessionController extends Controller
             'routePrefix' => $this->routePrefix($user),
             'layout' => $this->layoutFor($user),
             'canManage' => $this->canManageSession($user, $attendanceSession),
-            'canViewSelfies' => $user->hasAnyRole(['admin_koni', 'staff_koni', 'admin_cabor']),
+            'canViewSelfies' => $user->hasAnyRole(['admin_koni', 'staff_koni', 'admin_cabor', 'pengurus']),
         ]);
     }
 
@@ -314,7 +315,7 @@ class AttendanceSessionController extends Controller
                 ->with('cabangOlahraga')
                 ->orderBy('checked_in_at');
 
-            if ($user->hasRole('admin_cabor')) {
+            if ($user->isCaborManager()) {
                 $query->where('cabang_olahraga_id', $user->cabang_olahraga_id);
             }
 
@@ -360,7 +361,7 @@ class AttendanceSessionController extends Controller
 
     private function canManage(User $user): bool
     {
-        return $user->hasAnyRole(['admin_koni', 'staff_koni', 'admin_cabor']);
+        return $user->hasAnyRole(['admin_koni', 'staff_koni']) || $user->isCaborManager();
     }
 
     private function canViewOrganizationRecords(User $user): bool
@@ -371,6 +372,7 @@ class AttendanceSessionController extends Controller
             'ketua_koni',
             'sekretaris_koni',
             'admin_cabor',
+            'pengurus',
         ]);
     }
 
@@ -385,7 +387,7 @@ class AttendanceSessionController extends Controller
             return false;
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             return $user->cabang_olahraga_id !== null
                 && (int) $session->cabang_olahraga_id === (int) $user->cabang_olahraga_id;
         }
@@ -397,7 +399,7 @@ class AttendanceSessionController extends Controller
     {
         abort_unless(
             $user->hasAnyRole(['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni'])
-                || ($user->hasRole('admin_cabor') && $this->canManageSession($user, $session)),
+                || ($user->isCaborManager() && $this->canManageSession($user, $session)),
             403,
         );
     }
@@ -408,7 +410,7 @@ class AttendanceSessionController extends Controller
             return;
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             abort_unless(
                 $user->cabang_olahraga_id !== null
                     && (int) $record->cabang_olahraga_id === (int) $user->cabang_olahraga_id,
@@ -456,7 +458,7 @@ class AttendanceSessionController extends Controller
         }
 
         if ($session->cabang_olahraga_id) {
-            if ($user->hasRole('admin_cabor')) {
+            if ($user->isCaborManager()) {
                 return $user->cabang_olahraga_id !== null
                     && (int) $user->cabang_olahraga_id === (int) $session->cabang_olahraga_id;
             }
@@ -509,7 +511,7 @@ class AttendanceSessionController extends Controller
             $user->hasAnyRole(['admin_koni', 'ketua_koni']) => 'admin',
             $user->hasRole('staff_koni') => 'staff',
             $user->hasRole('sekretaris_koni') => 'sekretaris',
-            $user->hasRole('admin_cabor') => 'cabor',
+            $user->isCaborManager() => 'cabor',
             $user->hasRole('pelatih') => 'pelatih',
             default => 'atlet',
         };
@@ -521,7 +523,7 @@ class AttendanceSessionController extends Controller
             $user->hasAnyRole(['admin_koni', 'ketua_koni']) => 'layouts.admin',
             $user->hasRole('staff_koni') => 'layouts.staff',
             $user->hasRole('sekretaris_koni') => 'layouts.sekretaris',
-            $user->hasRole('admin_cabor') => 'layouts.cabor',
+            $user->isCaborManager() => 'layouts.cabor',
             $user->hasRole('pelatih') => 'layouts.pelatih',
             default => 'layouts.atlet',
         };
@@ -535,6 +537,7 @@ class AttendanceSessionController extends Controller
             'ketua_koni' => 'Ketua KONI',
             'sekretaris_koni' => 'Sekretaris KONI',
             'admin_cabor' => 'Admin Cabor',
+            'pengurus' => 'Pengurus Cabor',
             'atlet' => 'Atlet',
             'pelatih' => 'Pelatih',
         ];

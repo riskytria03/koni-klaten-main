@@ -13,6 +13,7 @@
         'sekretaris_koni' => 'Sekretaris KONI',
         'staff_koni' => 'Staff KONI',
         'admin_cabor' => 'Admin Cabor',
+        'pengurus' => 'Pengurus Cabor',
         'atlet' => 'Atlet',
         'pelatih' => 'Pelatih',
         'atlet_pelatih' => 'Atlet / Pelatih',
@@ -90,7 +91,7 @@
             type="text"
             name="q"
             value="{{ $search }}"
-            placeholder="Cari nama atau email pengguna..."
+            placeholder="Cari nama, username, atau email pengguna..."
             class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
         >
 
@@ -179,6 +180,7 @@
                             'sekretaris_koni' => 'bg-indigo-100 text-indigo-800',
                             'staff_koni' => 'bg-blue-100 text-blue-700',
                             'admin_cabor' => 'bg-purple-100 text-purple-700',
+                            'pengurus' => 'bg-fuchsia-100 text-fuchsia-700',
                             'atlet' => 'bg-green-100 text-green-700',
                             'pelatih' => 'bg-cyan-100 text-cyan-700',
                             default => 'bg-gray-100 text-gray-600',
@@ -213,6 +215,10 @@
 
                                     <p class="text-sm font-bold text-gray-900">
                                         {{ $pengguna->name }}
+                                    </p>
+
+                                    <p class="mt-1 text-xs font-semibold text-gray-700">
+                                        {{ '@'.$pengguna->username }}
                                     </p>
 
                                     <p class="mt-1 text-xs text-gray-500">

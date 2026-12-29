@@ -23,7 +23,7 @@ class AuditLogController extends Controller
             $layout = 'layouts.sekretaris';
             $routeName = 'sekretaris.audit.index';
             $scope = AuditLog::query();
-        } elseif ($user->hasRole('admin_cabor')) {
+        } elseif ($user->isCaborManager()) {
             $cabor = $user->cabangOlahraga;
             abort_unless($cabor && $cabor->status === 'aktif', 403);
 

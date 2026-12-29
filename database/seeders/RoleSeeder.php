@@ -19,6 +19,7 @@ class RoleSeeder extends Seeder
             'sekretaris_koni',
             'staff_koni',
             'admin_cabor',
+            'pengurus',
             'atlet_pelatih',
             'atlet',
             'pelatih',

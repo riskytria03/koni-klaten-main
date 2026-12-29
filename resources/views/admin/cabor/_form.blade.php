@@ -205,16 +205,25 @@
         </div>
 
         <div>
-            <label class="mb-2 block text-sm font-semibold">Email login Admin Cabor <span class="text-red-500">*</span></label>
+            <label class="mb-2 block text-sm font-semibold">Username login Admin Cabor <span class="text-red-500">*</span></label>
+            <input type="text" name="admin_username" required minlength="3" maxlength="100" pattern="[A-Za-z0-9_-]+"
+                value="{{ old('admin_username', $adminAccount?->username) }}"
+                placeholder="contoh: admin_woodball"
+                class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500">
+            @error('admin_username')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+
+        <div>
+            <label class="mb-2 block text-sm font-semibold">Email kontak Admin Cabor <span class="text-red-500">*</span></label>
             <input type="email" name="admin_email" required maxlength="255"
                 value="{{ old('admin_email', $adminAccount?->email) }}"
-                placeholder="admin.cabor@contoh.com"
+                placeholder="email@contoh.com"
                 class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500">
             @error('admin_email')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
 
         <div class="md:col-span-2">
-            <p class="text-xs text-gray-500">Password awal dibuat otomatis sesuai konfigurasi role Admin Cabor. Email login harus unik dan dapat diakses oleh pemegang akun.</p>
+            <p class="text-xs text-gray-500">Password awal dibuat otomatis. Username digunakan untuk login; email tetap menjadi kontak akun.</p>
         </div>
 
         <div>

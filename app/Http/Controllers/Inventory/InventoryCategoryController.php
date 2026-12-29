@@ -13,9 +13,7 @@ use Illuminate\View\View;
 
 class InventoryCategoryController extends Controller
 {
-    public function __construct(private readonly InventoryAccess $access)
-    {
-    }
+    public function __construct(private readonly InventoryAccess $access) {}
 
     public function index(Request $request): View
     {
@@ -51,7 +49,7 @@ class InventoryCategoryController extends Controller
             'cabang_olahraga_id' => ['nullable', 'integer', 'exists:cabang_olahraga,id'],
         ]);
 
-        $caborId = $request->user()->hasRole('admin_cabor')
+        $caborId = $request->user()->isCaborManager()
             ? (int) $request->user()->cabang_olahraga_id
             : (isset($validated['cabang_olahraga_id']) ? (int) $validated['cabang_olahraga_id'] : null);
 

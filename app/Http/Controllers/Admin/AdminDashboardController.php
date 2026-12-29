@@ -36,6 +36,7 @@ class AdminDashboardController extends Controller
             'Sekretaris KONI' => User::query()->whereHas('roles', fn ($query) => $query->where('name', 'sekretaris_koni'))->count(),
             'Staff KONI' => User::role('staff_koni')->count(),
             'Admin Cabor' => User::role('admin_cabor')->count(),
+            'Pengurus Cabor' => User::role('pengurus')->count(),
             'Atlet' => User::role('atlet')->count(),
             'Pelatih' => User::role('pelatih')->count(),
         ];

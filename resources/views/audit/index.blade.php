@@ -26,7 +26,7 @@
         <div class="mb-4">
             <h3 class="font-black text-gray-900">Filter riwayat</h3>
             <p class="mt-1 text-xs text-gray-500">
-                @if(auth()->user()->hasRole('admin_cabor'))
+                @if(auth()->user()->isCaborManager())
                     Data hanya mencakup aktivitas yang terkait dengan cabang olahraga {{ $cabor->nama }}.
                 @elseif(auth()->user()->hasRole('staff_koni'))
                     Data hanya menampilkan aktivitas yang dilakukan oleh akun Staff yang sedang digunakan.

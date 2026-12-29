@@ -101,23 +101,27 @@ class FortifyServiceProvider extends ServiceProvider
                 });
             }
 
-            // 2. Jika bukan NIK atlet, cari menggunakan email.
+            // 2. Cari username terlebih dahulu, lalu izinkan email lama selama transisi.
+            if (! $user) {
+                $user = User::query()
+                    ->where('username', mb_strtolower($identifier))
+                    ->first();
+            }
+
             if (! $user) {
                 $user = User::query()
                     ->where('email', mb_strtolower($identifier))
                     ->first();
+            }
 
-                // Atlet yang sudah memiliki NIK harus login menggunakan NIK.
-                // Atlet lama tanpa NIK masih boleh login menggunakan email
-                // selama masa transisi pendataan.
-                if ($user && $user->hasRole('atlet')) {
-                    $existingNik = Atlet::query()
-                        ->where('user_id', $user->id)
-                        ->value('nik');
+            // Atlet yang sudah memiliki NIK harus tetap login menggunakan NIK.
+            if ($user && $user->hasRole('atlet')) {
+                $existingNik = Atlet::query()
+                    ->where('user_id', $user->id)
+                    ->value('nik');
 
-                    if (! empty($existingNik)) {
-                        return null;
-                    }
+                if (! empty($existingNik) && $identifier !== $existingNik) {
+                    return null;
                 }
             }
 

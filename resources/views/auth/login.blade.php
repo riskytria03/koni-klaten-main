@@ -86,7 +86,7 @@
 
             @if ($errors->any())
                 <div class="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    Email atau password yang kamu masukkan tidak sesuai.
+                    Username, NIK, email, atau password yang kamu masukkan tidak sesuai.
                 </div>
             @endif
 
@@ -101,24 +101,24 @@
                 @csrf
 
                 <div class="mb-5">
-                    <label for="email"
+                    <label for="username"
                         class="mb-2 block text-sm font-semibold text-gray-700">
-                        NIK Atlet / Email Pengguna
+                        Username / NIK Atlet
                     </label>
 
                     <input
                         type="text"
-                        name="email"
-                        id="email"
-                        value="{{ old('email') }}"
+                        name="username"
+                        id="username"
+                        value="{{ old('username') }}"
                         required
                         autofocus
                         autocomplete="username"
-                        placeholder="Masukkan NIK atau email"
+                        placeholder="Masukkan username, email lama, atau NIK"
                         class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none transition focus:border-[#E60012] focus:ring-2 focus:ring-red-100"
                     >
 
-                    @error('email')
+                    @error('username')
                         <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
                     @enderror
                 </div>

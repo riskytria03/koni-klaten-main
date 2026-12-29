@@ -264,6 +264,7 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
         $this->actingAs($this->adminKoni())->post(route('admin.cabor.store'), [
             'nama' => 'Renang Uji',
             'admin_name' => 'Admin Renang',
+            'admin_username' => 'admin_renang',
             'admin_email' => 'admin.renang@example.test',
             'status' => 'aktif',
         ])->assertRedirect(route('admin.cabor.index'));
@@ -352,7 +353,7 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $this->post('/login', ['email' => $profile->nik, 'password' => '13012003'])
+        $this->post('/login', ['username' => $profile->nik, 'password' => '13012003'])
             ->assertRedirect();
 
         $user = $profile->fresh()->user;
@@ -376,8 +377,8 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
         ]);
         $originalPassword = $existing->password;
 
-        $this->post('/login', ['email' => $profile->nik, 'password' => '00000000'])->assertSessionHasErrors();
-        $this->post('/login', ['email' => $profile->nik, 'password' => '13012003'])->assertSessionHasErrors();
+        $this->post('/login', ['username' => $profile->nik, 'password' => '00000000'])->assertSessionHasErrors();
+        $this->post('/login', ['username' => $profile->nik, 'password' => '13012003'])->assertSessionHasErrors();
 
         $this->assertGuest();
         $this->assertNull($profile->fresh()->user_id);
@@ -405,8 +406,8 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
             'status' => 'nonaktif',
         ]);
 
-        $this->post('/login', ['email' => $incomplete->nik, 'password' => '13012003'])->assertSessionHasErrors();
-        $this->post('/login', ['email' => $inactive->nik, 'password' => '13012003'])->assertSessionHasErrors();
+        $this->post('/login', ['username' => $incomplete->nik, 'password' => '13012003'])->assertSessionHasErrors();
+        $this->post('/login', ['username' => $inactive->nik, 'password' => '13012003'])->assertSessionHasErrors();
 
         $this->assertGuest();
         $this->assertNull($incomplete->fresh()->user_id);
@@ -456,7 +457,7 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
         $profile->update(['nik' => '3301000000000009', 'tanggal_lahir' => '2003-01-13']);
         $originalPassword = $user->password;
 
-        $this->post('/login', ['email' => $profile->nik, 'password' => '13012003'])
+        $this->post('/login', ['username' => $profile->nik, 'password' => '13012003'])
             ->assertSessionHasErrors();
 
         $this->assertGuest();

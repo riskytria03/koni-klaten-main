@@ -9,8 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\View\View;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class AttendanceScheduleController extends Controller
 {
@@ -58,7 +58,7 @@ class AttendanceScheduleController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $user->hasRole('admin_cabor')
+            $user->isCaborManager()
             && $user->cabang_olahraga_id !== null,
             403
         );
@@ -84,7 +84,7 @@ class AttendanceScheduleController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $user->hasRole('admin_cabor')
+            $user->isCaborManager()
             && $user->cabang_olahraga_id !== null,
             403
         );

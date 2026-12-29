@@ -56,6 +56,7 @@ class PenggunaControllerTest extends TestCase
             route('admin.pengguna.store'),
             [
                 'name' => 'Akun Atlet Uji',
+                'username' => 'akun_atlet_uji',
                 'email' => 'atlet-uji@example.com',
                 'password' => 'password123',
                 'password_confirmation' => 'password123',
@@ -88,6 +89,7 @@ class PenggunaControllerTest extends TestCase
             route('admin.pengguna.store'),
             [
                 'name' => 'Akun Pelatih Uji',
+                'username' => 'akun_pelatih_uji',
                 'email' => 'pelatih-uji@example.com',
                 'password' => 'password123',
                 'password_confirmation' => 'password123',

@@ -6,12 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\CabangOlahraga;
 use App\Models\User;
 use App\Support\AccountProvisioner;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
-use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class CabangOlahragaController extends Controller
 {
@@ -58,19 +58,18 @@ class CabangOlahragaController extends Controller
         ));
     }
 
-
     /**
      * Form tambah cabor.
      */
     public function create(): View
     {
         abort_unless(auth()->user()?->hasAnyRole(['admin_koni', 'ketua_koni']), 403);
+
         return view('admin.cabor.create', [
-            'cabor' => new CabangOlahraga(),
+            'cabor' => new CabangOlahraga,
             'adminAccount' => null,
         ]);
     }
-
 
     /**
      * Menyimpan cabor baru.
@@ -78,6 +77,12 @@ class CabangOlahragaController extends Controller
     public function store(Request $request): RedirectResponse
     {
         abort_unless(auth()->user()?->hasAnyRole(['admin_koni', 'ketua_koni']), 403);
+        if (is_string($request->input('admin_username'))) {
+            $request->merge([
+                'admin_username' => mb_strtolower(trim($request->input('admin_username'))),
+            ]);
+        }
+
         $validated = $request->validate([
             'nama' => [
                 'required',
@@ -87,9 +92,10 @@ class CabangOlahragaController extends Controller
             ],
 
             'admin_name' => ['required', 'string', 'max:255'],
+            'admin_username' => ['required', 'string', 'min:3', 'max:100', 'alpha_dash:ascii', Rule::unique('users', 'username')],
             'admin_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
 
-            'singkatan'  => ['nullable', 'string', 'max:30'],
+            'singkatan' => ['nullable', 'string', 'max:30'],
             'deskripsi' => ['nullable', 'string', 'max:3000'],
             'nama_ketua' => ['nullable', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -117,10 +123,11 @@ class CabangOlahragaController extends Controller
 
         unset($validated['logo']);
         $adminName = $validated['admin_name'];
+        $adminUsername = mb_strtolower(trim($validated['admin_username']));
         $adminEmail = $validated['admin_email'];
-        unset($validated['admin_name'], $validated['admin_email']);
+        unset($validated['admin_name'], $validated['admin_username'], $validated['admin_email']);
 
-        DB::transaction(function () use ($validated, $adminName, $adminEmail) {
+        DB::transaction(function () use ($validated, $adminName, $adminUsername, $adminEmail) {
             $cabor = CabangOlahraga::create($validated);
 
             AccountProvisioner::create(
@@ -129,14 +136,14 @@ class CabangOlahragaController extends Controller
                 'admin_cabor',
                 $cabor->id,
                 $cabor->status === 'aktif',
+                username: $adminUsername,
             );
         });
 
         return redirect()
             ->route('admin.cabor.index')
-            ->with('success', 'Cabang olahraga dan akun Admin Cabor berhasil dibuat. Login: '.$adminEmail.'. Password awal: '.config('account_defaults.passwords.admin_cabor').'.');
+            ->with('success', 'Cabang olahraga dan akun Admin Cabor berhasil dibuat. Username login: '.$adminUsername.'. Password awal: '.config('account_defaults.passwords.admin_cabor').'.');
     }
-
 
     /**
      * Form edit cabor.
@@ -152,7 +159,6 @@ class CabangOlahragaController extends Controller
         return view('admin.cabor.edit', compact('cabor', 'adminAccount'));
     }
 
-
     /**
      * Memperbarui data cabor.
      */
@@ -161,6 +167,11 @@ class CabangOlahragaController extends Controller
         CabangOlahraga $cabor
     ): RedirectResponse {
         abort_unless(auth()->user()?->hasRole('admin_koni'), 403);
+        if (is_string($request->input('admin_username'))) {
+            $request->merge([
+                'admin_username' => mb_strtolower(trim($request->input('admin_username'))),
+            ]);
+        }
 
         $existingAdminAccount = User::query()
             ->where('cabang_olahraga_id', $cabor->id)
@@ -168,8 +179,10 @@ class CabangOlahragaController extends Controller
             ->first();
 
         $adminEmailUnique = Rule::unique('users', 'email');
+        $adminUsernameUnique = Rule::unique('users', 'username');
         if ($existingAdminAccount) {
             $adminEmailUnique->ignore($existingAdminAccount->id);
+            $adminUsernameUnique->ignore($existingAdminAccount->id);
         }
 
         $validated = $request->validate([
@@ -182,6 +195,14 @@ class CabangOlahragaController extends Controller
             ],
 
             'admin_name' => ['required', 'string', 'max:255'],
+            'admin_username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:100',
+                'alpha_dash:ascii',
+                $adminUsernameUnique,
+            ],
             'admin_email' => [
                 'required',
                 'email',
@@ -224,10 +245,11 @@ class CabangOlahragaController extends Controller
 
         unset($validated['logo']);
         $adminName = $validated['admin_name'];
+        $adminUsername = mb_strtolower(trim($validated['admin_username']));
         $adminEmail = $validated['admin_email'];
-        unset($validated['admin_name'], $validated['admin_email']);
+        unset($validated['admin_name'], $validated['admin_username'], $validated['admin_email']);
 
-        DB::transaction(function () use ($cabor, $validated, $adminName, $adminEmail) {
+        DB::transaction(function () use ($cabor, $validated, $adminName, $adminUsername, $adminEmail) {
             $cabor->update($validated);
 
             $adminAccount = User::query()
@@ -238,6 +260,7 @@ class CabangOlahragaController extends Controller
             if ($adminAccount) {
                 $adminAccount->update([
                     'name' => $adminName,
+                    'username' => $adminUsername,
                     'email' => mb_strtolower(trim($adminEmail)),
                     'is_active' => $cabor->status === 'aktif',
                 ]);
@@ -248,19 +271,19 @@ class CabangOlahragaController extends Controller
                     'admin_cabor',
                     $cabor->id,
                     $cabor->status === 'aktif',
+                    username: $adminUsername,
                 );
             }
         });
 
         $successMessage = $existingAdminAccount
             ? 'Data cabang olahraga dan akun Admin Cabor berhasil diperbarui.'
-            : 'Data cabang olahraga dan akun Admin Cabor berhasil dibuat. Login: '.$adminEmail.'. Password awal: '.config('account_defaults.passwords.admin_cabor').'.';
+            : 'Data cabang olahraga dan akun Admin Cabor berhasil dibuat. Username login: '.$adminUsername.'. Password awal: '.config('account_defaults.passwords.admin_cabor').'.';
 
         return redirect()
             ->route('admin.cabor.index')
             ->with('success', $successMessage);
     }
-
 
     /**
      * Menghapus cabor.

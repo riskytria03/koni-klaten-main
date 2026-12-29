@@ -39,7 +39,7 @@ class PelatihPolicy
 
     private function isAdminCaborAktif(User $user): bool
     {
-        return $user->hasRole('admin_cabor')
+        return $user->isCaborManager()
             && $user->cabang_olahraga_id !== null
             && $user->cabangOlahraga?->status === 'aktif';
     }

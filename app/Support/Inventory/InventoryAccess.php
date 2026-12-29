@@ -19,7 +19,7 @@ class InventoryAccess
             return InventoryItem::query()->whereNull('inventory_items.cabang_olahraga_id');
         }
 
-        if ($user->hasRole('admin_cabor') && $user->cabang_olahraga_id) {
+        if ($user->isCaborManager() && $user->cabang_olahraga_id) {
             return InventoryItem::query()->where('inventory_items.cabang_olahraga_id', $user->cabang_olahraga_id);
         }
 
@@ -36,7 +36,7 @@ class InventoryAccess
             return InventoryCategory::query()->whereNull('cabang_olahraga_id');
         }
 
-        if ($user->hasRole('admin_cabor') && $user->cabang_olahraga_id) {
+        if ($user->isCaborManager() && $user->cabang_olahraga_id) {
             return InventoryCategory::query()->where(function (Builder $query) use ($user): void {
                 $query->whereNull('cabang_olahraga_id')
                     ->orWhere('cabang_olahraga_id', $user->cabang_olahraga_id);
@@ -60,7 +60,7 @@ class InventoryAccess
     {
         return match (true) {
             $user->hasAnyRole(['admin_koni', 'ketua_koni']) => 'admin',
-            $user->hasRole('admin_cabor') => 'cabor',
+            $user->isCaborManager() => 'cabor',
             $user->hasRole('staff_koni') => 'staff',
             $user->hasRole('sekretaris_koni') => 'sekretaris',
             default => 'admin',

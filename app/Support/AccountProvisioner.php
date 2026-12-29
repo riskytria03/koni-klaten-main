@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class AccountProvisioner
@@ -21,6 +22,7 @@ class AccountProvisioner
         ?int $cabangOlahragaId = null,
         bool $active = true,
         ?string $initialPassword = null,
+        ?string $username = null,
     ): User {
         $password = $initialPassword ?? config("account_defaults.passwords.{$role}");
 
@@ -28,13 +30,29 @@ class AccountProvisioner
             throw new RuntimeException("Password awal untuk role {$role} belum dikonfigurasi dengan benar.");
         }
 
+        if ($username === null) {
+            $username = Str::slug(Str::before($email, '@'), '_');
+            $username = mb_substr($username !== '' ? $username : Str::slug($name, '_'), 0, 90);
+            $baseUsername = $username !== '' ? $username : 'user';
+            $username = $baseUsername;
+            $suffix = 1;
+
+            while (User::query()->where('username', $username)->exists()) {
+                $suffixText = '_'.$suffix++;
+                $username = mb_substr($baseUsername, 0, 100 - mb_strlen($suffixText)).$suffixText;
+            }
+        } else {
+            $username = mb_strtolower(trim($username));
+        }
+
         $user = User::create([
             'name' => trim($name),
+            'username' => $username,
             'email' => mb_strtolower(trim($email)),
             'password' => $password,
             'must_change_password' => true,
             'password_changed_at' => null,
-            'cabang_olahraga_id' => $role === 'admin_cabor' ? $cabangOlahragaId : null,
+            'cabang_olahraga_id' => in_array($role, ['admin_cabor', 'pengurus'], true) ? $cabangOlahragaId : null,
             'is_active' => $active,
         ]);
 

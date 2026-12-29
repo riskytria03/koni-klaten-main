@@ -85,6 +85,35 @@
         </div>
 
 
+        <!-- USERNAME -->
+        <div class="mb-5">
+
+            <label class="mb-2 block text-sm font-bold text-gray-700">
+                Username Login *
+            </label>
+
+            <input
+                type="text"
+                name="username"
+                value="{{ old('username', $pengguna->username) }}"
+                required
+                minlength="3"
+                maxlength="100"
+                pattern="[A-Za-z0-9_-]+"
+                autocomplete="username"
+                placeholder="contoh: admin_woodball"
+                class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+            >
+
+            @error('username')
+                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+            @enderror
+
+            <p class="mt-1 text-xs text-gray-500">Gunakan username tanpa spasi; email tetap menjadi kontak akun.</p>
+
+        </div>
+
+
         <!-- EMAIL -->
         <div class="mb-5">
 
@@ -142,6 +171,10 @@
 
                 <option value="admin_cabor" @selected($currentRole === 'admin_cabor')}>
                     Admin Cabor
+                </option>
+
+                <option value="pengurus" @selected($currentRole === 'pengurus')}>
+                    Pengurus Cabor
                 </option>
 
                 <option value="atlet" @selected($currentRole === 'atlet')}>
@@ -246,7 +279,7 @@
 
         <!-- CABOR -->
         <div id="section-cabor"
-             data-role-section="admin_cabor"
+             data-role-section="admin_cabor,pengurus"
              class="mb-5 hidden">
 
             <label class="mb-2 block text-sm font-bold text-gray-700">
@@ -460,8 +493,9 @@
 
         sections.forEach(function (section) {
 
-            const shouldShow =
-                section.dataset.roleSection === selectedRole;
+            const shouldShow = section.dataset.roleSection
+                .split(',')
+                .includes(selectedRole);
 
             section.classList.toggle('hidden', !shouldShow);
 

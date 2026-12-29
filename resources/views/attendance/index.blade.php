@@ -54,6 +54,7 @@
         'ketua_koni' => 'Ketua KONI',
         'sekretaris_koni' => 'Sekretaris KONI',
         'admin_cabor' => 'Admin Cabor',
+        'pengurus' => 'Pengurus Cabor',
         'atlet' => 'Atlet',
         'pelatih' => 'Pelatih',
         'atlet_pelatih' => 'Atlet dan Pelatih',
@@ -171,7 +172,7 @@
                         @endforeach
                     </select>
                 </div>
-                @if(!auth()->user()->hasRole('admin_cabor'))
+                @if(!auth()->user()->isCaborManager())
                     <div>
                         <label for="filter-cabor" class="mb-1 block text-xs font-bold text-gray-600">Cabang olahraga</label>
                         <select id="filter-cabor" name="cabor_id" class="w-full rounded-lg border-gray-300 text-sm">

@@ -218,7 +218,7 @@
         @if($pengurus->user)
             <div class="md:col-span-2 rounded-xl border border-green-200 bg-green-50 p-4">
                 <p class="text-sm font-bold text-green-800">Akun Staff KONI sudah terhubung</p>
-                <p class="mt-1 text-xs text-green-700">Email login: {{ $pengurus->user->email }}. Perubahan nama dan email di atas akan disinkronkan ke akun ini.</p>
+                <p class="mt-1 text-xs text-green-700">Username login: {{ $pengurus->user->username }}. Perubahan nama dan email di atas akan disinkronkan ke akun ini.</p>
             </div>
         @else
             <div class="md:col-span-2 rounded-xl border border-red-100 bg-red-50 p-4">
@@ -226,7 +226,7 @@
                     <input type="checkbox" name="buat_akun_staff" value="1" @checked(old('buat_akun_staff')) class="mt-1 rounded border-gray-300 text-red-600">
                     <span>
                         Buat akun login Staff KONI secara otomatis
-                        <span class="mt-1 block text-xs font-normal text-gray-600">Centang jika pengurus ini berada pada tingkat KONI (bukan pengurus Cabor). Email di atas akan menjadi email login dan password awal mengikuti konfigurasi role Staff KONI.</span>
+                        <span class="mt-1 block text-xs font-normal text-gray-600">Centang jika pengurus ini berada pada tingkat KONI (bukan pengurus Cabor). Username login dibuat dari bagian email sebelum tanda @ dan password awal mengikuti konfigurasi role Staff KONI.</span>
                     </span>
                 </label>
                 @error('buat_akun_staff')<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror

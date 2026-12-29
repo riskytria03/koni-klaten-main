@@ -15,7 +15,7 @@ class SuratMessageController extends Controller
         $user = $request->user();
 
         $role = match (true) {
-            $user->hasRole('admin_cabor') => 'cabor',
+            $user->isCaborManager() => 'cabor',
             $user->hasRole('staff_koni') => 'staff',
             $user->hasRole('ketua_koni') => 'ketua',
             $user->hasRole('sekretaris_koni') => 'sekretaris',

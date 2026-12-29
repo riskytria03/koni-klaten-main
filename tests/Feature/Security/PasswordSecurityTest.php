@@ -39,7 +39,7 @@ class PasswordSecurityTest extends TestCase
         $user = $this->temporaryUser();
 
         $this->post(route('login'), [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'password',
         ])->assertRedirect();
 
@@ -171,6 +171,7 @@ class PasswordSecurityTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.pengguna.store'), [
                 'name' => 'Akun Atlet Uji Password',
+                'username' => 'akun_atlet_password',
                 'email' => 'akun-atlet-password@example.test',
                 'password' => 'PasswordAdmin123',
                 'password_confirmation' => 'PasswordAdmin123',
@@ -215,6 +216,7 @@ class PasswordSecurityTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.pengguna.update', $owner), [
                 'name' => $owner->name,
+                'username' => $owner->username,
                 'email' => $owner->email,
                 'password' => 'PasswordReset123',
                 'password_confirmation' => 'PasswordReset123',

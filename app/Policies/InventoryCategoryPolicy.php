@@ -10,17 +10,17 @@ class InventoryCategoryPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasAnyRole([
-            'admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor',
+            'admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus',
         ]);
     }
 
     public function view(User $user, InventoryCategory $category): bool
     {
-        if (!$this->viewAny($user)) {
+        if (! $this->viewAny($user)) {
             return false;
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             return $category->cabang_olahraga_id === null
                 || (int) $category->cabang_olahraga_id === (int) $user->cabang_olahraga_id;
         }
@@ -35,13 +35,13 @@ class InventoryCategoryPolicy
     public function create(User $user): bool
     {
         return $user->hasAnyRole(['admin_koni', 'ketua_koni'])
-            || ($user->hasRole('admin_cabor') && $user->cabang_olahraga_id !== null);
+            || ($user->isCaborManager() && $user->cabang_olahraga_id !== null);
     }
 
     public function update(User $user, InventoryCategory $category): bool
     {
         return $user->hasAnyRole(['admin_koni', 'ketua_koni'])
-            || ($user->hasRole('admin_cabor')
+            || ($user->isCaborManager()
                 && $user->cabang_olahraga_id !== null
                 && (int) $category->cabang_olahraga_id === (int) $user->cabang_olahraga_id);
     }

@@ -10,17 +10,17 @@ class InventoryItemPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasAnyRole([
-            'admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor',
+            'admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus',
         ]);
     }
 
     public function view(User $user, InventoryItem $item): bool
     {
-        if (!$this->viewAny($user)) {
+        if (! $this->viewAny($user)) {
             return false;
         }
 
-        if ($user->hasRole('admin_cabor')) {
+        if ($user->isCaborManager()) {
             return $user->cabang_olahraga_id !== null
                 && (int) $item->cabang_olahraga_id === (int) $user->cabang_olahraga_id;
         }
@@ -35,13 +35,13 @@ class InventoryItemPolicy
     public function create(User $user): bool
     {
         return $user->hasAnyRole(['admin_koni', 'ketua_koni'])
-            || ($user->hasRole('admin_cabor') && $user->cabang_olahraga_id !== null);
+            || ($user->isCaborManager() && $user->cabang_olahraga_id !== null);
     }
 
     public function update(User $user, InventoryItem $item): bool
     {
         return $user->hasAnyRole(['admin_koni', 'ketua_koni'])
-            || ($user->hasRole('admin_cabor')
+            || ($user->isCaborManager()
                 && $user->cabang_olahraga_id !== null
                 && (int) $item->cabang_olahraga_id === (int) $user->cabang_olahraga_id);
     }
@@ -54,7 +54,7 @@ class InventoryItemPolicy
     public function move(User $user, InventoryItem $item): bool
     {
         return $user->hasAnyRole(['admin_koni', 'ketua_koni'])
-            || ($user->hasRole('admin_cabor')
+            || ($user->isCaborManager()
                 && $user->cabang_olahraga_id !== null
                 && (int) $item->cabang_olahraga_id === (int) $user->cabang_olahraga_id)
             || ($user->hasRole('staff_koni') && $item->cabang_olahraga_id === null);

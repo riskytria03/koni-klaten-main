@@ -8,8 +8,8 @@ use App\Models\CabangOlahraga;
 use App\Models\Pelatih;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -23,12 +23,12 @@ class PenggunaController extends Controller
         'sekretaris_koni',
         'staff_koni',
         'admin_cabor',
+        'pengurus',
         'atlet',
         'pelatih',
     ];
 
     private const LEGACY_ROLE = 'atlet_pelatih';
-
 
     /**
      * Daftar pengguna.
@@ -36,21 +36,21 @@ class PenggunaController extends Controller
     public function index(Request $request): View
     {
         $searchInput = $request->query('q', '');
-$role = $request->query('role', '');
-$status = $request->query('status', '');
+        $role = $request->query('role', '');
+        $status = $request->query('status', '');
 
-abort_unless(
-    is_string($searchInput)
-        && is_string($role)
-        && is_string($status),
-    422
-);
+        abort_unless(
+            is_string($searchInput)
+                && is_string($role)
+                && is_string($status),
+            422
+        );
 
-$search = mb_substr(
-    trim($searchInput),
-    0,
-    100
-);
+        $search = mb_substr(
+            trim($searchInput),
+            0,
+            100
+        );
         $query = User::with([
             'roles',
             'cabangOlahraga',
@@ -61,6 +61,7 @@ $search = mb_substr(
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%");
             });
         }
@@ -104,7 +105,6 @@ $search = mb_substr(
         ));
     }
 
-
     /**
      * Form tambah pengguna.
      */
@@ -127,25 +127,39 @@ $search = mb_substr(
             ->get();
 
         return view('admin.pengguna.create', [
-            'pengguna' => new User(),
+            'pengguna' => new User,
             'cabors' => $cabors,
             'atlets' => $atlets,
             'pelatihs' => $pelatihs,
         ]);
     }
 
-
     /**
      * Simpan pengguna baru.
      */
     public function store(Request $request): RedirectResponse
     {
+        if (is_string($request->input('username'))) {
+            $request->merge([
+                'username' => mb_strtolower(trim($request->input('username'))),
+            ]);
+        }
+
         $validated = $request->validate([
 
             'name' => [
                 'required',
                 'string',
                 'max:255',
+            ],
+
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:100',
+                'alpha_dash:ascii',
+                'unique:users,username',
             ],
 
             'email' => [
@@ -169,7 +183,7 @@ $search = mb_substr(
 
             'cabang_olahraga_id' => [
                 'nullable',
-                'required_if:role,admin_cabor',
+                'required_if:role,admin_cabor,pengurus',
                 'integer',
                 Rule::exists('cabang_olahraga', 'id')
                     ->where('status', 'aktif'),
@@ -200,13 +214,13 @@ $search = mb_substr(
 
             $user = User::create([
                 'name' => $validated['name'],
+                'username' => mb_strtolower(trim($validated['username'])),
                 'email' => $validated['email'],
                 'password' => $validated['password'],
                 'must_change_password' => true,
                 'password_changed_at' => null,
 
-                'cabang_olahraga_id' =>
-                    $validated['role'] === 'admin_cabor'
+                'cabang_olahraga_id' => in_array($validated['role'], ['admin_cabor', 'pengurus'], true)
                         ? $validated['cabang_olahraga_id']
                         : null,
 
@@ -231,7 +245,7 @@ $search = mb_substr(
                     ->lockForUpdate()
                     ->first();
 
-                if (!$atlet) {
+                if (! $atlet) {
                     throw ValidationException::withMessages([
                         'atlet_id' => 'Profil atlet sudah terhubung dengan akun lain atau tidak aktif.',
                     ]);
@@ -250,7 +264,7 @@ $search = mb_substr(
                     ->lockForUpdate()
                     ->first();
 
-                if (!$pelatih) {
+                if (! $pelatih) {
                     throw ValidationException::withMessages([
                         'pelatih_id' => 'Profil pelatih sudah terhubung dengan akun lain atau tidak aktif.',
                     ]);
@@ -266,7 +280,6 @@ $search = mb_substr(
             ->route('admin.pengguna.index')
             ->with('success', 'Akun pengguna berhasil dibuat.');
     }
-
 
     /**
      * Form edit pengguna.
@@ -306,7 +319,6 @@ $search = mb_substr(
         ));
     }
 
-
     /**
      * Perbarui pengguna.
      */
@@ -314,6 +326,11 @@ $search = mb_substr(
         Request $request,
         User $pengguna
     ): RedirectResponse {
+        if (is_string($request->input('username'))) {
+            $request->merge([
+                'username' => mb_strtolower(trim($request->input('username'))),
+            ]);
+        }
 
         $allowedRoles = self::ROLES;
 
@@ -328,6 +345,15 @@ $search = mb_substr(
                 'required',
                 'string',
                 'max:255',
+            ],
+
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:100',
+                'alpha_dash:ascii',
+                Rule::unique('users', 'username')->ignore($pengguna->id),
             ],
 
             'email' => [
@@ -352,7 +378,7 @@ $search = mb_substr(
 
             'cabang_olahraga_id' => [
                 'nullable',
-                'required_if:role,admin_cabor',
+                'required_if:role,admin_cabor,pengurus',
                 'integer',
                 Rule::exists('cabang_olahraga', 'id')
                     ->where('status', 'aktif'),
@@ -385,7 +411,7 @@ $search = mb_substr(
         // Cegah admin mengunci akunnya sendiri.
         if (
             $pengguna->id === auth()->id() &&
-            (!$nextActive || $nextRole !== 'admin_koni')
+            (! $nextActive || $nextRole !== 'admin_koni')
         ) {
             return back()
                 ->withInput()
@@ -398,7 +424,7 @@ $search = mb_substr(
         if (
             $pengguna->hasRole('admin_koni') &&
             $pengguna->is_active &&
-            !($nextRole === 'admin_koni' && $nextActive)
+            ! ($nextRole === 'admin_koni' && $nextActive)
         ) {
             $activeAdmins = User::where('is_active', true)
                 ->whereHas('roles', function ($q) {
@@ -447,10 +473,10 @@ $search = mb_substr(
 
             $data = [
                 'name' => $validated['name'],
+                'username' => mb_strtolower(trim($validated['username'])),
                 'email' => $validated['email'],
 
-                'cabang_olahraga_id' =>
-                    $nextRole === 'admin_cabor'
+                'cabang_olahraga_id' => in_array($nextRole, ['admin_cabor', 'pengurus'], true)
                         ? $validated['cabang_olahraga_id']
                         : null,
 
@@ -458,7 +484,7 @@ $search = mb_substr(
             ];
 
             // Password hanya diperbarui jika diisi.
-            if (!empty($validated['password'])) {
+            if (! empty($validated['password'])) {
                 $data['password'] = $validated['password'];
                 $data['must_change_password'] = true;
                 $data['password_changed_at'] = null;
@@ -490,7 +516,7 @@ $search = mb_substr(
                     ->lockForUpdate()
                     ->first();
 
-                if (!$atlet) {
+                if (! $atlet) {
                     throw ValidationException::withMessages([
                         'atlet_id' => 'Profil atlet sudah digunakan akun lain.',
                     ]);
@@ -511,7 +537,7 @@ $search = mb_substr(
                     ->lockForUpdate()
                     ->first();
 
-                if (!$pelatih) {
+                if (! $pelatih) {
                     throw ValidationException::withMessages([
                         'pelatih_id' => 'Profil pelatih sudah digunakan akun lain.',
                     ]);
@@ -526,7 +552,6 @@ $search = mb_substr(
             ->route('admin.pengguna.index')
             ->with('success', 'Data pengguna berhasil diperbarui.');
     }
-
 
     /**
      * Hapus akun pengguna.

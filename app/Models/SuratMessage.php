@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SuratMessage extends Model
 {
     public const TYPE_DISPOSISI = 'disposisi';
+
     public const TYPE_BALASAN = 'balasan';
 
     protected $fillable = [
@@ -35,6 +36,7 @@ class SuratMessage extends Model
         return match ($this->sender_role) {
             'staff_koni' => 'Staff KONI',
             'admin_cabor' => 'Admin Cabor',
+            'pengurus' => 'Pengurus Cabor',
             'ketua_koni' => 'Ketua KONI',
             'sekretaris_koni' => 'Sekretaris KONI',
             'admin_koni' => 'Admin KONI',

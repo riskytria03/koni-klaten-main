@@ -16,7 +16,7 @@ class NotificationController extends Controller
             $user->hasAnyRole(['admin_koni', 'ketua_koni']) => 'layouts.admin',
             $user->hasRole('sekretaris_koni') => 'layouts.sekretaris',
             $user->hasRole('staff_koni') => 'layouts.staff',
-            $user->hasRole('admin_cabor') => 'layouts.cabor',
+            $user->isCaborManager() => 'layouts.cabor',
             $user->hasRole('pelatih') => 'layouts.pelatih',
             default => 'layouts.atlet',
         };
@@ -41,7 +41,7 @@ class NotificationController extends Controller
         if (! is_string($target)
             || ! Str::startsWith($target, '/')
             || Str::startsWith($target, '//')
-            || Str::contains($target, ["\\", "\r", "\n"])) {
+            || Str::contains($target, ['\\', "\r", "\n"])) {
             $target = route('notifications.index');
         }
 
