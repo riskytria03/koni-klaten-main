@@ -144,6 +144,11 @@ class PenggunaController extends Controller
                 'username' => mb_strtolower(trim($request->input('username'))),
             ]);
         }
+        if (is_string($request->input('email'))) {
+            $request->merge([
+                'email' => mb_strtolower(trim($request->input('email'))),
+            ]);
+        }
 
         $validated = $request->validate([
 
@@ -163,10 +168,10 @@ class PenggunaController extends Controller
             ],
 
             'email' => [
-                'required',
+                'nullable',
                 'email',
                 'max:255',
-                'unique:users,email',
+                Rule::unique('users', 'email'),
             ],
 
             'password' => [
@@ -215,7 +220,7 @@ class PenggunaController extends Controller
             $user = User::create([
                 'name' => $validated['name'],
                 'username' => mb_strtolower(trim($validated['username'])),
-                'email' => $validated['email'],
+                'email' => $validated['email'] ?? null,
                 'password' => $validated['password'],
                 'must_change_password' => true,
                 'password_changed_at' => null,
@@ -331,6 +336,11 @@ class PenggunaController extends Controller
                 'username' => mb_strtolower(trim($request->input('username'))),
             ]);
         }
+        if (is_string($request->input('email'))) {
+            $request->merge([
+                'email' => mb_strtolower(trim($request->input('email'))),
+            ]);
+        }
 
         $allowedRoles = self::ROLES;
 
@@ -357,7 +367,7 @@ class PenggunaController extends Controller
             ],
 
             'email' => [
-                'required',
+                'nullable',
                 'email',
                 'max:255',
                 Rule::unique('users', 'email')
@@ -474,7 +484,7 @@ class PenggunaController extends Controller
             $data = [
                 'name' => $validated['name'],
                 'username' => mb_strtolower(trim($validated['username'])),
-                'email' => $validated['email'],
+                'email' => $validated['email'] ?? null,
 
                 'cabang_olahraga_id' => in_array($nextRole, ['admin_cabor', 'pengurus'], true)
                         ? $validated['cabang_olahraga_id']

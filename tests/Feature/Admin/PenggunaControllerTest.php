@@ -106,4 +106,34 @@ class PenggunaControllerTest extends TestCase
         $this->assertTrue($user->hasRole('pelatih'));
         $this->assertSame($user->id, $pelatih->fresh()->user_id);
     }
+
+    public function test_admin_koni_can_create_and_update_an_account_without_email(): void
+    {
+        $response = $this->actingAs($this->adminKoni())->post(
+            route('admin.pengguna.store'),
+            [
+                'name' => 'Staff Tanpa Email',
+                'username' => 'staff_tanpa_email',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+                'role' => 'staff_koni',
+                'is_active' => 1,
+            ]
+        );
+
+        $response->assertRedirect(route('admin.pengguna.index'));
+
+        $user = User::where('username', 'staff_tanpa_email')->firstOrFail();
+        $this->assertNull($user->email);
+
+        $this->put(route('admin.pengguna.update', $user), [
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => '',
+            'role' => 'staff_koni',
+            'is_active' => 1,
+        ])->assertRedirect(route('admin.pengguna.index'));
+
+        $this->assertNull($user->fresh()->email);
+    }
 }

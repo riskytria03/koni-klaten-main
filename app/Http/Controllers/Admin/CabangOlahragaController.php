@@ -82,6 +82,11 @@ class CabangOlahragaController extends Controller
                 'admin_username' => mb_strtolower(trim($request->input('admin_username'))),
             ]);
         }
+        if (is_string($request->input('admin_email'))) {
+            $request->merge([
+                'admin_email' => mb_strtolower(trim($request->input('admin_email'))),
+            ]);
+        }
 
         $validated = $request->validate([
             'nama' => [
@@ -93,7 +98,7 @@ class CabangOlahragaController extends Controller
 
             'admin_name' => ['required', 'string', 'max:255'],
             'admin_username' => ['required', 'string', 'min:3', 'max:100', 'alpha_dash:ascii', Rule::unique('users', 'username')],
-            'admin_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'admin_email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')],
 
             'singkatan' => ['nullable', 'string', 'max:30'],
             'deskripsi' => ['nullable', 'string', 'max:3000'],
@@ -124,7 +129,7 @@ class CabangOlahragaController extends Controller
         unset($validated['logo']);
         $adminName = $validated['admin_name'];
         $adminUsername = mb_strtolower(trim($validated['admin_username']));
-        $adminEmail = $validated['admin_email'];
+        $adminEmail = $validated['admin_email'] ?? null;
         unset($validated['admin_name'], $validated['admin_username'], $validated['admin_email']);
 
         DB::transaction(function () use ($validated, $adminName, $adminUsername, $adminEmail) {
@@ -172,6 +177,11 @@ class CabangOlahragaController extends Controller
                 'admin_username' => mb_strtolower(trim($request->input('admin_username'))),
             ]);
         }
+        if (is_string($request->input('admin_email'))) {
+            $request->merge([
+                'admin_email' => mb_strtolower(trim($request->input('admin_email'))),
+            ]);
+        }
 
         $existingAdminAccount = User::query()
             ->where('cabang_olahraga_id', $cabor->id)
@@ -204,7 +214,7 @@ class CabangOlahragaController extends Controller
                 $adminUsernameUnique,
             ],
             'admin_email' => [
-                'required',
+                'nullable',
                 'email',
                 'max:255',
                 $adminEmailUnique,
@@ -246,7 +256,7 @@ class CabangOlahragaController extends Controller
         unset($validated['logo']);
         $adminName = $validated['admin_name'];
         $adminUsername = mb_strtolower(trim($validated['admin_username']));
-        $adminEmail = $validated['admin_email'];
+        $adminEmail = $validated['admin_email'] ?? null;
         unset($validated['admin_name'], $validated['admin_username'], $validated['admin_email']);
 
         DB::transaction(function () use ($cabor, $validated, $adminName, $adminUsername, $adminEmail) {
@@ -261,7 +271,7 @@ class CabangOlahragaController extends Controller
                 $adminAccount->update([
                     'name' => $adminName,
                     'username' => $adminUsername,
-                    'email' => mb_strtolower(trim($adminEmail)),
+                    'email' => $adminEmail !== null ? mb_strtolower(trim($adminEmail)) : null,
                     'is_active' => $cabor->status === 'aktif',
                 ]);
             } else {

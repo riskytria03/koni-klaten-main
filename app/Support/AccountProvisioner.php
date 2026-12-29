@@ -17,7 +17,7 @@ class AccountProvisioner
      */
     public static function create(
         string $name,
-        string $email,
+        ?string $email,
         string $role,
         ?int $cabangOlahragaId = null,
         bool $active = true,
@@ -31,7 +31,8 @@ class AccountProvisioner
         }
 
         if ($username === null) {
-            $username = Str::slug(Str::before($email, '@'), '_');
+            $usernameSource = $email !== null ? Str::before($email, '@') : $name;
+            $username = Str::slug($usernameSource, '_');
             $username = mb_substr($username !== '' ? $username : Str::slug($name, '_'), 0, 90);
             $baseUsername = $username !== '' ? $username : 'user';
             $username = $baseUsername;
@@ -48,7 +49,7 @@ class AccountProvisioner
         $user = User::create([
             'name' => trim($name),
             'username' => $username,
-            'email' => mb_strtolower(trim($email)),
+            'email' => $email !== null && trim($email) !== '' ? mb_strtolower(trim($email)) : null,
             'password' => $password,
             'must_change_password' => true,
             'password_changed_at' => null,

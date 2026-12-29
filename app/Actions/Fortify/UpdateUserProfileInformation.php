@@ -20,11 +20,16 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
      */
     public function update(User $user, array $input): void
     {
-        Validator::make($input, [
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = mb_strtolower(trim($input['email']));
+        }
+
+        $validated = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
 
             'email' => [
-                'required',
+                'sometimes',
+                'nullable',
                 'string',
                 'email',
                 'max:255',
@@ -32,13 +37,19 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
             ],
         ])->validateWithBag('updateProfileInformation');
 
-        if ($input['email'] !== $user->email &&
+        $email = $validated['email'] ?? $user->email;
+
+        if ($email !== $user->email && $email !== null &&
             $user instanceof MustVerifyEmail) {
-            $this->updateVerifiedUser($user, $input);
+            $this->updateVerifiedUser($user, [
+                'name' => $validated['name'],
+                'email' => $email,
+            ]);
         } else {
             $user->forceFill([
-                'name' => $input['name'],
-                'email' => $input['email'],
+                'name' => $validated['name'],
+                'email' => $email,
+                'email_verified_at' => $email === $user->email ? $user->email_verified_at : null,
             ])->save();
         }
     }

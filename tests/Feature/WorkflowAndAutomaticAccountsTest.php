@@ -265,13 +265,13 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
             'nama' => 'Renang Uji',
             'admin_name' => 'Admin Renang',
             'admin_username' => 'admin_renang',
-            'admin_email' => 'admin.renang@example.test',
             'status' => 'aktif',
         ])->assertRedirect(route('admin.cabor.index'));
 
         $cabor = CabangOlahraga::where('nama', 'Renang Uji')->firstOrFail();
-        $user = User::where('email', 'admin.renang@example.test')->firstOrFail();
+        $user = User::where('username', 'admin_renang')->firstOrFail();
 
+        $this->assertNull($user->email);
         $this->assertTrue($user->hasRole('admin_cabor'));
         $this->assertSame($cabor->id, $user->cabang_olahraga_id);
         $this->assertTrue(Hash::check(config('account_defaults.passwords.admin_cabor'), $user->password));

@@ -22,6 +22,7 @@ class LoginWithUsernameTest extends TestCase
     {
         $user = User::factory()->create([
             'username' => 'admin_woodball',
+            'email' => null,
             'is_active' => true,
             'must_change_password' => false,
         ]);

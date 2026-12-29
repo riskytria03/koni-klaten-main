@@ -222,7 +222,7 @@
                                     </p>
 
                                     <p class="mt-1 text-xs text-gray-500">
-                                        {{ $pengguna->email }}
+                                        {{ $pengguna->email ?: 'Email tidak diisi' }}
                                     </p>
 
                                 </div>

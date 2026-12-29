@@ -25,6 +25,9 @@ class CreateNewUser implements CreatesNewUsers
         if (isset($input['username']) && is_string($input['username'])) {
             $input['username'] = mb_strtolower(trim($input['username']));
         }
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = mb_strtolower(trim($input['email']));
+        }
 
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
@@ -37,7 +40,7 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class),
             ],
             'email' => [
-                'required',
+                'nullable',
                 'string',
                 'email',
                 'max:255',
@@ -49,7 +52,7 @@ class CreateNewUser implements CreatesNewUsers
         return User::create([
             'name' => $input['name'],
             'username' => $input['username'],
-            'email' => $input['email'],
+            'email' => $input['email'] ?? null,
             'password' => Hash::make($input['password']),
         ]);
     }

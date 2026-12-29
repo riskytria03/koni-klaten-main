@@ -43,7 +43,6 @@ class PengurusRoleTest extends TestCase
             ->post(route('admin.pengguna.store'), [
                 'name' => 'Pengurus Woodball',
                 'username' => 'ADMIN_WOODBALL',
-                'email' => 'pengurus-woodball@example.test',
                 'password' => 'Password123!',
                 'password_confirmation' => 'Password123!',
                 'role' => 'pengurus',
@@ -52,11 +51,12 @@ class PengurusRoleTest extends TestCase
             ])
             ->assertRedirect(route('admin.pengguna.index'));
 
-        $user = User::query()->where('email', 'pengurus-woodball@example.test')->firstOrFail();
+        $user = User::query()->where('username', 'admin_woodball')->firstOrFail();
 
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
             'username' => 'admin_woodball',
+            'email' => null,
             'cabang_olahraga_id' => $cabor->id,
         ]);
         $this->assertTrue($user->hasRole('pengurus'));

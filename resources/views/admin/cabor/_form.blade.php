@@ -214,16 +214,16 @@
         </div>
 
         <div>
-            <label class="mb-2 block text-sm font-semibold">Email kontak Admin Cabor <span class="text-red-500">*</span></label>
-            <input type="email" name="admin_email" required maxlength="255"
+            <label class="mb-2 block text-sm font-semibold">Email kontak Admin Cabor (Opsional)</label>
+            <input type="email" name="admin_email" maxlength="255"
                 value="{{ old('admin_email', $adminAccount?->email) }}"
-                placeholder="email@contoh.com"
+                placeholder="email@contoh.com (boleh dikosongkan)"
                 class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500">
             @error('admin_email')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
 
         <div class="md:col-span-2">
-            <p class="text-xs text-gray-500">Password awal dibuat otomatis. Username digunakan untuk login; email tetap menjadi kontak akun.</p>
+            <p class="text-xs text-gray-500">Password awal dibuat otomatis. Username digunakan untuk login; email opsional. Tanpa email, reset password melalui email tidak tersedia.</p>
         </div>
 
         <div>

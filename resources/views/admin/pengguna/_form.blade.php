@@ -109,7 +109,7 @@
                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
             @enderror
 
-            <p class="mt-1 text-xs text-gray-500">Gunakan username tanpa spasi; email tetap menjadi kontak akun.</p>
+            <p class="mt-1 text-xs text-gray-500">Gunakan username tanpa spasi sebagai kredensial login.</p>
 
         </div>
 
@@ -118,22 +118,23 @@
         <div class="mb-5">
 
             <label class="mb-2 block text-sm font-bold text-gray-700">
-                Email *
+                Email (Opsional)
             </label>
 
             <input
                 type="email"
                 name="email"
                 value="{{ old('email', $pengguna->email) }}"
-                required
                 maxlength="255"
-                placeholder="contoh@email.com"
+                placeholder="contoh@email.com (boleh dikosongkan)"
                 class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
             >
 
             @error('email')
                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
             @enderror
+
+            <p class="mt-1 text-xs text-gray-500">Tanpa email, login tetap menggunakan username tetapi reset password melalui email tidak tersedia.</p>
 
         </div>
 
