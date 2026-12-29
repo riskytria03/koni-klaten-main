@@ -19,6 +19,7 @@ jobs:
           port: ${{ secrets.VPS_PORT }}
           script: |
             cd /var/www/koni-klaten-main
+            git config --global --add safe.directory /var/www/koni-klaten-main
             git pull origin main
             composer install --no-dev --optimize-autoloader --no-interaction
             npm ci
