@@ -22,8 +22,11 @@
                         <span class="h-2 w-2 rounded-full bg-current"></span>{{ $hero['eyebrow'] }}
                     </span>
                 @endif
-                @if($hero['title'] !== '')
-                    <h1 class="website-hero-title mt-6 max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{{ $hero['title'] }}</h1>
+                @if($hero['title'] !== '' || ($hero['title_bottom'] ?? '') !== '')
+                    <h1 class="website-hero-title mt-6 max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+                        @if($hero['title'] !== '')<span class="block">{{ $hero['title'] }}</span>@endif
+                        @if(($hero['title_bottom'] ?? '') !== '')<span class="block">{{ $hero['title_bottom'] }}</span>@endif
+                    </h1>
                 @endif
                 @if($hero['description'] !== '')
                     <p class="website-hero-description mt-6 max-w-2xl text-base leading-8 sm:text-lg">{{ $hero['description'] }}</p>

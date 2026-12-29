@@ -95,7 +95,7 @@ class WebsiteAppearanceController extends Controller
                 $rules['sections.'.$sectionKey.'.'.$field] = match ($field) {
                     'card_visible' => ['sometimes', 'boolean'],
                     'eyebrow' => ['nullable', 'string', 'max:120'],
-                    'title' => ['nullable', 'string', 'max:240'],
+                    'title', 'title_bottom' => ['nullable', 'string', 'max:240'],
                     'description' => ['nullable', 'string', 'max:3000'],
                     'button_label', 'secondary_button_label' => ['nullable', 'string', 'max:100'],
                     'button_target', 'secondary_button_target' => ['nullable', Rule::in($allowedTargets)],
@@ -154,6 +154,8 @@ class WebsiteAppearanceController extends Controller
             foreach (array_keys($definition['defaults']) as $field) {
                 if ($field === 'card_visible') {
                     $section[$field] = array_key_exists($field, $input) ? (bool) $input[$field] : $section[$field];
+                } elseif ($field === 'title_bottom' && ! array_key_exists($field, $input)) {
+                    continue;
                 } else {
                     $section[$field] = $input[$field] ?? '';
                 }

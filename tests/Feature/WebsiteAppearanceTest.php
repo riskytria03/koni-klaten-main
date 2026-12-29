@@ -61,6 +61,64 @@ class WebsiteAppearanceTest extends TestCase
         ];
     }
 
+    public function test_home_banner_title_lines_preserve_existing_content_and_follow_draft_and_publish(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $setting = WebsiteAppearanceSetting::current();
+        $legacy = $setting->published_config;
+        $legacy['pages']['home']['sections']['hero']['title'] = 'Judul lama yang sudah tayang';
+        unset($legacy['pages']['home']['sections']['hero']['title_bottom']);
+        $setting->update(['draft_config' => $legacy, 'published_config' => $legacy]);
+
+        $this->actingAs($admin)->get(route('admin.website-appearance.edit', ['page' => 'home']))
+            ->assertOk()
+            ->assertSee('Judul baris atas')
+            ->assertSee('Judul baris bawah')
+            ->assertSee('value="Judul lama yang sudah tayang"', false);
+        $this->get(route('public.home'))->assertOk()
+            ->assertSee('<span class="block">Judul lama yang sudah tayang</span>', false);
+
+        $payload = $this->appearancePayload();
+        $payload['sections']['hero']['title'] = 'Baris atas baru';
+        $payload['sections']['hero']['title_bottom'] = 'Baris bawah baru';
+        $this->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+
+        $this->get(route('public.home'))->assertOk()
+            ->assertSee('Judul lama yang sudah tayang')
+            ->assertDontSee('Baris bawah baru');
+        $this->get(route('public.home').'?appearance_preview=1')->assertOk()
+            ->assertSeeInOrder(['<span class="block">Baris atas baru</span>', '<span class="block">Baris bawah baru</span>'], false);
+
+        $this->post(route('admin.website-appearance.publish'), ['page_key' => 'home'])->assertRedirect();
+        $this->get(route('public.home'))->assertOk()
+            ->assertSeeInOrder(['<span class="block">Baris atas baru</span>', '<span class="block">Baris bawah baru</span>'], false);
+
+        unset($payload['sections']['hero']['title_bottom']);
+        $this->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+        $this->assertSame('Baris bawah baru', $setting->fresh()->draft_config['pages']['home']['sections']['hero']['title_bottom']);
+    }
+
+    public function test_home_banner_bottom_title_can_stand_alone_be_cleared_and_is_validated(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $payload = $this->appearancePayload();
+        $payload['sections']['hero']['title'] = '';
+        $payload['sections']['hero']['title_bottom'] = '<Judul bawah>';
+        $payload['intent'] = 'publish';
+
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+        $this->get(route('public.home'))->assertOk()
+            ->assertSee('<span class="block">&lt;Judul bawah&gt;</span>', false);
+
+        $payload['sections']['hero']['title_bottom'] = str_repeat('a', 241);
+        $this->put(route('admin.website-appearance.update'), $payload)->assertSessionHasErrors('sections.hero.title_bottom');
+        $this->assertSame('<Judul bawah>', WebsiteAppearanceSetting::current()->published_config['pages']['home']['sections']['hero']['title_bottom']);
+
+        $payload['sections']['hero']['title_bottom'] = '';
+        $this->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+        $this->get(route('public.home'))->assertOk()->assertDontSee('&lt;Judul bawah&gt;', false);
+    }
+
     public function test_admin_can_control_homepage_portal_card_visibility(): void
     {
         $admin = $this->userWithRole('admin_koni');

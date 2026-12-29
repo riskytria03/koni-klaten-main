@@ -252,9 +252,12 @@
                         <div data-section-fields class="mt-4 grid gap-4 sm:grid-cols-2" @if(!$loop->first) hidden @endif>
                             @foreach($definition['defaults'] as $field => $defaultValue)
                                 @php($fieldValue = old('sections.'.$sectionKey.'.'.$field, $sectionConfig[$field] ?? $defaultValue))
-                                @php($fieldMaxLength = match($field) { 'eyebrow' => 120, 'title' => 240, 'button_label', 'secondary_button_label' => 100, default => 3000 })
+                                @php($fieldMaxLength = match($field) { 'eyebrow' => 120, 'title', 'title_bottom' => 240, 'button_label', 'secondary_button_label' => 100, default => 3000 })
                                 <div class="{{ $field === 'description' ? 'sm:col-span-2' : '' }}">
                                     @php($displayFieldLabel = $fieldLabels[$field] ?? ucfirst(str_replace('_', ' ', $field)))
+                                    @if($selectedPage === 'home' && $sectionKey === 'hero' && in_array($field, ['title', 'title_bottom'], true))
+                                        @php($displayFieldLabel = $field === 'title' ? 'Judul baris atas' : 'Judul baris bawah')
+                                    @endif
                                     @if(in_array($selectedPage, ['cabor_detail', 'agenda_detail', 'berita_detail', 'dokumentasi_detail'], true) && $sectionKey === 'hero' && in_array($field, ['title', 'description'], true))
                                         @php($displayFieldLabel .= ' pengganti (opsional, kosong = gunakan data asli)')
                                     @endif
@@ -276,7 +279,7 @@
                                         <textarea id="{{ $sectionKey }}-{{ $field }}" name="sections[{{ $sectionKey }}][{{ $field }}]" rows="2" maxlength="3000" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis isi untuk bagian ini">{{ $fieldValue }}</textarea>
                                     @else
                                         <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
-                                        <input id="{{ $sectionKey }}-{{ $field }}" type="text" name="sections[{{ $sectionKey }}][{{ $field }}]" value="{{ $fieldValue }}" maxlength="{{ $fieldMaxLength }}" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis {{ strtolower($fieldLabels[$field] ?? $field) }}">
+                                        <input id="{{ $sectionKey }}-{{ $field }}" type="text" name="sections[{{ $sectionKey }}][{{ $field }}]" value="{{ $fieldValue }}" maxlength="{{ $fieldMaxLength }}" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis {{ strtolower($field === 'title_bottom' ? $displayFieldLabel : ($fieldLabels[$field] ?? $field)) }}">
                                     @endif
                                     @error('sections.'.$sectionKey.'.'.$field)<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                                 </div>
