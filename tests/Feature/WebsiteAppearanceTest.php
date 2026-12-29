@@ -119,6 +119,68 @@ class WebsiteAppearanceTest extends TestCase
         $this->get(route('public.home'))->assertOk()->assertDontSee('&lt;Judul bawah&gt;', false);
     }
 
+    public function test_admin_can_adjust_banner_title_line_sizes_independently(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $setting = WebsiteAppearanceSetting::current();
+        $legacy = $setting->published_config;
+        unset($legacy['pages']['home']['sections']['hero']['title_size'], $legacy['pages']['home']['sections']['hero']['title_bottom_size']);
+        $setting->update(['draft_config' => $legacy, 'published_config' => $legacy]);
+
+        $this->actingAs($admin)->get(route('admin.website-appearance.edit', ['page' => 'home']))
+            ->assertOk()
+            ->assertSee('Ukuran judul baris atas (%)')
+            ->assertSee('Ukuran judul baris bawah (%)')
+            ->assertSee('name="sections[hero][title_size]" value="100"', false)
+            ->assertSee('name="sections[hero][title_bottom_size]" value="100"', false);
+
+        $payload = $this->appearancePayload();
+        $payload['sections']['hero']['title'] = 'Judul atas';
+        $payload['sections']['hero']['title_bottom'] = 'Judul bawah';
+        $payload['sections']['hero']['title_size'] = '75';
+        $payload['sections']['hero']['title_bottom_size'] = '150';
+        $this->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+
+        $this->assertSame(75, $setting->fresh()->draft_config['pages']['home']['sections']['hero']['title_size']);
+        $this->assertSame(150, $setting->fresh()->draft_config['pages']['home']['sections']['hero']['title_bottom_size']);
+        $this->get(route('public.home'))->assertOk()->assertDontSee('font-size: 75%', false);
+        $this->get(route('public.home').'?appearance_preview=1')->assertOk()
+            ->assertSee('style="font-size: 75%">Judul atas', false)
+            ->assertSee('style="font-size: 150%">Judul bawah', false);
+
+        $this->post(route('admin.website-appearance.publish'), ['page_key' => 'home'])->assertRedirect();
+        $this->get(route('public.home'))->assertOk()
+            ->assertSee('style="font-size: 75%">Judul atas', false)
+            ->assertSee('style="font-size: 150%">Judul bawah', false);
+
+        unset($payload['sections']['hero']['title_size'], $payload['sections']['hero']['title_bottom_size']);
+        $this->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+        $this->assertSame(75, $setting->fresh()->draft_config['pages']['home']['sections']['hero']['title_size']);
+        $this->assertSame(150, $setting->fresh()->draft_config['pages']['home']['sections']['hero']['title_bottom_size']);
+    }
+
+    public function test_banner_title_sizes_validate_range_and_reject_invalid_values(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $payload = $this->appearancePayload();
+        $payload['sections']['hero']['title_size'] = 50;
+        $payload['sections']['hero']['title_bottom_size'] = 200;
+        $this->actingAs($admin)->put(route('admin.website-appearance.update'), $payload)->assertSessionHasNoErrors();
+
+        $payload['sections']['hero']['title_size'] = 49;
+        $payload['sections']['hero']['title_bottom_size'] = 201;
+        $this->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasErrors(['sections.hero.title_size', 'sections.hero.title_bottom_size']);
+        $payload['sections']['hero']['title_size'] = 'invalid';
+        $payload['sections']['hero']['title_bottom_size'] = '';
+        $this->put(route('admin.website-appearance.update'), $payload)
+            ->assertSessionHasErrors(['sections.hero.title_size', 'sections.hero.title_bottom_size']);
+
+        $hero = WebsiteAppearanceSetting::current()->draft_config['pages']['home']['sections']['hero'];
+        $this->assertSame(50, $hero['title_size']);
+        $this->assertSame(200, $hero['title_bottom_size']);
+    }
+
     public function test_admin_can_control_homepage_portal_card_visibility(): void
     {
         $admin = $this->userWithRole('admin_koni');

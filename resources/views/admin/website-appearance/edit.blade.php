@@ -8,6 +8,8 @@
     $fieldLabels = [
         'eyebrow' => 'Label kecil / kategori',
         'title' => 'Judul',
+        'title_size' => 'Ukuran judul baris atas (%)',
+        'title_bottom_size' => 'Ukuran judul baris bawah (%)',
         'description' => 'Deskripsi',
         'button_label' => 'Teks tombol',
         'button_target' => 'Tujuan tombol',
@@ -267,6 +269,10 @@
                                             <input id="{{ $sectionKey }}-{{ $field }}" type="checkbox" name="sections[{{ $sectionKey }}][{{ $field }}]" value="1" @checked((bool) $fieldValue) class="rounded border-gray-300 text-red-600 focus:ring-red-500">
                                             {{ $displayFieldLabel }}
                                         </label>
+                                    @elseif(in_array($field, ['title_size', 'title_bottom_size'], true))
+                                        <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
+                                        <input id="{{ $sectionKey }}-{{ $field }}" type="number" name="sections[{{ $sectionKey }}][{{ $field }}]" value="{{ $fieldValue }}" min="50" max="200" step="1" required class="w-full rounded-lg border-gray-300 text-sm">
+                                        <p class="mt-1 text-xs text-gray-500">50–200%; 100% adalah ukuran semula.</p>
                                     @elseif(in_array($field, ['button_target', 'secondary_button_target'], true))
                                         <label for="{{ $sectionKey }}-{{ $field }}" class="mb-1.5 block text-xs font-bold text-gray-700">{{ $displayFieldLabel }}</label>
                                         <select id="{{ $sectionKey }}-{{ $field }}" name="sections[{{ $sectionKey }}][{{ $field }}]" class="w-full rounded-lg border-gray-300 text-sm">

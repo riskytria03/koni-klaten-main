@@ -24,8 +24,8 @@
                 @endif
                 @if($hero['title'] !== '' || ($hero['title_bottom'] ?? '') !== '')
                     <h1 class="website-hero-title mt-6 max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-                        @if($hero['title'] !== '')<span class="block">{{ $hero['title'] }}</span>@endif
-                        @if(($hero['title_bottom'] ?? '') !== '')<span class="block">{{ $hero['title_bottom'] }}</span>@endif
+                        @if($hero['title'] !== '')<span class="block"@if((int) ($hero['title_size'] ?? 100) !== 100) style="font-size: {{ (int) $hero['title_size'] }}%"@endif>{{ $hero['title'] }}</span>@endif
+                        @if(($hero['title_bottom'] ?? '') !== '')<span class="block"@if((int) ($hero['title_bottom_size'] ?? 100) !== 100) style="font-size: {{ (int) $hero['title_bottom_size'] }}%"@endif>{{ $hero['title_bottom'] }}</span>@endif
                     </h1>
                 @endif
                 @if($hero['description'] !== '')
