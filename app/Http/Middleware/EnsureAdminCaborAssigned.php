@@ -15,7 +15,7 @@ class EnsureAdminCaborAssigned
         $user = $request->user();
 
         if (! $user || ! $user->isCaborManager()) {
-            abort(403, 'Akses hanya untuk Admin Cabor atau Pengurus Cabor.');
+            abort(403, 'Akses hanya untuk Admin Cabor atau Pengurus KONI.');
         }
 
         $cabor = $user->cabangOlahraga;

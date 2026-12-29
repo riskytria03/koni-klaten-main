@@ -54,7 +54,7 @@
         'ketua_koni' => 'Ketua KONI',
         'sekretaris_koni' => 'Sekretaris KONI',
         'admin_cabor' => 'Admin Cabor',
-        'pengurus' => 'Pengurus Cabor',
+        'pengurus' => 'Pengurus KONI',
         'atlet' => 'Atlet',
         'pelatih' => 'Pelatih',
         'atlet_pelatih' => 'Atlet dan Pelatih',

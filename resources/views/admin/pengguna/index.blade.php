@@ -13,7 +13,7 @@
         'sekretaris_koni' => 'Sekretaris KONI',
         'staff_koni' => 'Staff KONI',
         'admin_cabor' => 'Admin Cabor',
-        'pengurus' => 'Pengurus Cabor',
+        'pengurus' => 'Pengurus KONI',
         'atlet' => 'Atlet',
         'pelatih' => 'Pelatih',
         'atlet_pelatih' => 'Atlet / Pelatih',

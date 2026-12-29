@@ -174,7 +174,7 @@
                 </option>
 
                 <option value="pengurus" @selected($currentRole === 'pengurus')}>
-                    Pengurus Cabor
+                    Pengurus KONI
                 </option>
 
                 <option value="atlet" @selected($currentRole === 'atlet')}>

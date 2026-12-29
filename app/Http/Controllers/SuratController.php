@@ -774,7 +774,7 @@ class SuratController extends Controller
             : ($isKetua ? 'ketua_koni' : 'sekretaris_koni');
         $senderLabel = match ($senderRole) {
             'admin_cabor' => 'Admin Cabor',
-            'pengurus' => 'Pengurus Cabor',
+            'pengurus' => 'Pengurus KONI',
             'ketua_koni' => 'Ketua KONI',
             'sekretaris_koni' => 'Sekretaris KONI',
         };

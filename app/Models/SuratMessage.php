@@ -36,7 +36,7 @@ class SuratMessage extends Model
         return match ($this->sender_role) {
             'staff_koni' => 'Staff KONI',
             'admin_cabor' => 'Admin Cabor',
-            'pengurus' => 'Pengurus Cabor',
+            'pengurus' => 'Pengurus KONI',
             'ketua_koni' => 'Ketua KONI',
             'sekretaris_koni' => 'Sekretaris KONI',
             'admin_koni' => 'Admin KONI',
