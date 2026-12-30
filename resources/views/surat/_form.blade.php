@@ -23,10 +23,10 @@
                     <p class="mt-1 whitespace-pre-line text-sm text-gray-600">{{ $letterhead['alamat'] }}</p>
                 @endif
             </div>
-            @endif
         </div>
         <p class="mt-3 text-xs text-gray-500">Logo, nama organisasi, dan alamat utama diambil dari Pengaturan Profil KONI. Identitas unit dapat ditambahkan di bawah.</p>
     </div>
+    @endif
 
     <div class="grid gap-5 md:grid-cols-2">
         <div class="md:col-span-2">
@@ -136,8 +136,8 @@
     </div>
 </div>
 
-<div class="mt-7 flex flex-wrap gap-3">
-    <button type="submit" name="submit" value="0" class="rounded-lg border border-gray-300 px-5 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50">Simpan Draft</button>
-    <button type="submit" name="submit" value="1" class="rounded-lg bg-[#E60012] px-5 py-3 text-sm font-bold text-white hover:bg-red-700">Ajukan ke Staff KONI</button>
-    <a href="{{ route($routeBase.'.index') }}" class="rounded-lg px-5 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50">Batal</a>
+<div class="mt-6 flex flex-wrap items-center gap-2">
+    <button type="submit" name="submit" value="1" class="rounded-md bg-[#E60012] px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700">Kirim Langsung ke Staff</button>
+    <button type="submit" name="submit" value="0" class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50">Simpan Draft</button>
+    <a href="{{ route($routeBase.'.index') }}" class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-50">Batal</a>
 </div>

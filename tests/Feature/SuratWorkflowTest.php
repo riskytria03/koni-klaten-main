@@ -336,6 +336,12 @@ class SuratWorkflowTest extends TestCase
         $this->assertSame('Penerima lama', $surat->penerima_nama);
         $this->assertSame('Unit lama', $surat->unit_name);
         $this->assertSame(Surat::STATUS_DIAJUKAN, $surat->status);
+
+        $this->get(route('cabor.surat.create'))
+            ->assertOk()
+            ->assertDontSee('Kop surat utama')
+            ->assertDontSee('diambil dari Pengaturan Profil KONI')
+            ->assertSee('Kirim Langsung ke Staff');
     }
 
     public function test_only_master_admin_can_enable_letter_editor(): void

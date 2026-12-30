@@ -264,11 +264,13 @@
                             <p class="mt-1 whitespace-pre-line">{{ $surat->catatan_staff }}</p>
                         </div>
                     @endif
-                    <a href="{{ route($routeBase.'.edit', $surat) }}" class="mt-4 inline-flex w-full justify-center rounded-lg bg-gray-900 px-4 py-3 text-sm font-bold text-white">Edit Surat</a>
-                    <form method="POST" action="{{ route($routeBase.'.submit', $surat) }}" class="mt-3">@csrf<button class="w-full rounded-lg bg-[#E60012] px-4 py-3 text-sm font-bold text-white hover:bg-red-700">Ajukan ke Staff KONI</button></form>
-                    @if ($surat->status === \App\Models\Surat::STATUS_DRAFT)
-                        <form method="POST" action="{{ route($routeBase.'.destroy', $surat) }}" class="mt-3" onsubmit="return confirm('Hapus draft surat ini?')">@csrf @method('DELETE')<button class="w-full rounded-lg border border-red-200 px-4 py-3 text-sm font-bold text-red-700">Hapus Draft</button></form>
-                    @endif
+                    <div class="mt-4 flex flex-wrap items-center gap-2">
+                        <form method="POST" action="{{ route($routeBase.'.submit', $surat) }}">@csrf<button class="rounded-md bg-[#E60012] px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700">Kirim Langsung ke Staff</button></form>
+                        <a href="{{ route($routeBase.'.edit', $surat) }}" class="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-bold text-white">Edit Surat</a>
+                        @if ($surat->status === \App\Models\Surat::STATUS_DRAFT)
+                            <form method="POST" action="{{ route($routeBase.'.destroy', $surat) }}" onsubmit="return confirm('Hapus draft surat ini?')">@csrf @method('DELETE')<button class="rounded-md border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700">Hapus Draft</button></form>
+                        @endif
+                    </div>
                 </section>
             @endif
 
