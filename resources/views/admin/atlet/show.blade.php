@@ -9,16 +9,18 @@
 
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <a
-                href="{{ route('admin.atlet.index') }}"
+                href="{{ route($routePrefix.'.atlet.index') }}"
                 class="text-sm font-semibold text-red-600 hover:underline">
                 ← Kembali ke daftar atlet
             </a>
 
-            <a
-                href="{{ route('admin.atlet.edit', $atlet) }}"
-                class="rounded-xl bg-yellow-50 px-5 py-3 text-center text-sm font-bold text-yellow-700 hover:bg-yellow-100">
-                Edit Data Atlet
-            </a>
+            @if($routePrefix !== 'staff')
+                <a
+                    href="{{ route($routePrefix === 'cabor' ? 'cabor.atlet.edit' : 'admin.atlet.edit', $atlet) }}"
+                    class="rounded-xl bg-yellow-50 px-5 py-3 text-center text-sm font-bold text-yellow-700 hover:bg-yellow-100">
+                    Edit Data Atlet
+                </a>
+            @endif
         </div>
 
         <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
@@ -109,7 +111,7 @@
                                         @if($field->type === 'file')
                                             @if(isset($downloadableDocuments[$field->field_key]))
                                                 <a
-                                                    href="{{ route('admin.atlet.document', ['atlet' => $atlet, 'field' => $field->field_key]) }}"
+                                                    href="{{ route($routePrefix.'.atlet.document', ['atlet' => $atlet, 'field' => $field->field_key]) }}"
                                                     class="inline-flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 font-semibold text-blue-700 hover:bg-blue-100">
                                                     Unduh dokumen
                                                 </a>

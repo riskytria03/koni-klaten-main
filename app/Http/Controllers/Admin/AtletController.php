@@ -191,8 +191,9 @@ class AtletController extends Controller
     /**
      * Detail data atlet.
      */
-    public function show(Atlet $atlet): View
+    public function show(Request $request, Atlet $atlet): View
     {
+        $routePrefix = $this->authorizeAtletRead($request, $atlet);
         $atlet->load('cabangOlahraga');
         $customData = $atlet->custom_data ?? [];
         $customData = is_array($customData) ? $customData : [];
@@ -220,15 +221,21 @@ class AtletController extends Controller
             'atlet',
             'customData',
             'customFields',
-            'downloadableDocuments'
+            'downloadableDocuments',
+            'routePrefix'
         ));
     }
 
     /**
      * Unduh dokumen privat yang terhubung ke profil atlet.
      */
-    public function downloadDocument(Atlet $atlet, string $field): StreamedResponse
-    {
+    public function downloadDocument(
+        Request $request,
+        Atlet $atlet,
+        string $field
+    ): StreamedResponse {
+        $this->authorizeAtletRead($request, $atlet);
+
         $customField = CustomField::query()
             ->forEntity('atlet')
             ->where('field_key', $field)
@@ -251,6 +258,33 @@ class AtletController extends Controller
             $path,
             Str::slug($customField->label).'.'.$extension
         );
+    }
+
+    private function authorizeAtletRead(Request $request, Atlet $atlet): string
+    {
+        $user = $request->user();
+        $routeName = $request->route()?->getName() ?? '';
+
+        if (str_starts_with($routeName, 'staff.')) {
+            abort_unless($user?->hasRole('staff_koni'), 403);
+
+            return 'staff';
+        }
+
+        if (str_starts_with($routeName, 'cabor.')) {
+            abort_unless($user?->hasRole('admin_cabor'), 403);
+            abort_unless(
+                $user->cabang_olahraga_id !== null
+                && (int) $user->cabang_olahraga_id === (int) $atlet->cabang_olahraga_id,
+                404
+            );
+
+            return 'cabor';
+        }
+
+        abort_unless($user?->hasAnyRole(['admin_koni', 'ketua_koni']), 403);
+
+        return 'admin';
     }
 
     /**

@@ -454,6 +454,14 @@ Route::middleware([
             [CaborPanelController::class, 'atlet']
         )->name('atlet.index');
 
+        Route::get('atlet/{atlet}/dokumen/{field}', [AtletController::class, 'downloadDocument'])
+            ->whereNumber('atlet')
+            ->where('field', '[A-Za-z0-9_-]+')
+            ->name('atlet.document');
+        Route::get('atlet/{atlet}', [AtletController::class, 'show'])
+            ->whereNumber('atlet')
+            ->name('atlet.show');
+
         Route::get(
             '/pelatih',
             [CaborPanelController::class, 'pelatih']
@@ -551,6 +559,13 @@ Route::middleware([
             '/atlet',
             [StaffPanelController::class, 'atlet']
         )->name('atlet.index');
+        Route::get('atlet/{atlet}/dokumen/{field}', [AtletController::class, 'downloadDocument'])
+            ->whereNumber('atlet')
+            ->where('field', '[A-Za-z0-9_-]+')
+            ->name('atlet.document');
+        Route::get('atlet/{atlet}', [AtletController::class, 'show'])
+            ->whereNumber('atlet')
+            ->name('atlet.show');
 
         Route::get(
             '/pelatih',

@@ -185,6 +185,9 @@
                     </th>
                     <th class="px-5 py-4">Keterangan</th>
                     <th class="px-5 py-4">Status</th>
+                    @if($routePrefix === 'staff' && $modul === 'atlet')
+                        <th class="px-5 py-4 text-center">Aksi</th>
+                    @endif
                 </tr>
 
             </thead>
@@ -275,6 +278,16 @@
 
                         </td>
 
+                        @if($routePrefix === 'staff' && $modul === 'atlet')
+                            <td class="px-5 py-4 text-center">
+                                <a
+                                    href="{{ route('staff.atlet.show', $item) }}"
+                                    class="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">
+                                    Lihat
+                                </a>
+                            </td>
+                        @endif
+
                     </tr>
 
                 @empty
@@ -282,7 +295,7 @@
                     <tr>
 
                         <td
-                            colspan="4"
+                            colspan="{{ $routePrefix === 'staff' && $modul === 'atlet' ? 5 : 4 }}"
                             class="px-5 py-12 text-center">
 
                             <p class="font-bold text-gray-600">

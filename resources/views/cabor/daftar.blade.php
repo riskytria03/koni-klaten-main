@@ -194,6 +194,14 @@
 
                             <div class="flex items-center justify-center gap-2">
 
+                                @if($jenis === 'atlet' && auth()->user()->hasRole('admin_cabor'))
+                                    <a
+                                        href="{{ route('cabor.atlet.show', $item->id) }}"
+                                        class="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">
+                                        Lihat
+                                    </a>
+                                @endif
+
                                 <a
                                     href="{{ route('cabor.'.$jenis.'.edit', $item->id) }}"
                                     class="rounded-lg bg-yellow-50 px-3 py-2 text-xs font-bold text-yellow-700 hover:bg-yellow-100">

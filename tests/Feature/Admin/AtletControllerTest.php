@@ -23,6 +23,41 @@ class AtletControllerTest extends TestCase
         Storage::fake('local');
     }
 
+    /**
+     * @return array{Atlet, string, string}
+     */
+    private function athleteWithDocument(
+        CabangOlahraga $cabor,
+        string $name
+    ): array {
+        CustomField::query()->firstOrCreate(
+            [
+                'entity_type' => 'atlet',
+                'field_key' => 'dokumen_identitas',
+            ],
+            [
+                'label' => 'Dokumen Identitas',
+                'type' => 'file',
+                'is_active' => true,
+            ]
+        );
+
+        $atlet = Atlet::query()->create([
+            'cabang_olahraga_id' => $cabor->id,
+            'nama_lengkap' => $name,
+            'jenis_kelamin' => 'L',
+            'status' => 'aktif',
+            'custom_data' => [],
+        ]);
+        $path = "profile-documents/atlet/{$atlet->id}/dokumen.pdf";
+        $atlet->update([
+            'custom_data' => ['dokumen_identitas' => $path],
+        ]);
+        Storage::disk('local')->put($path, '%PDF '.$name);
+
+        return [$atlet, 'dokumen_identitas', $path];
+    }
+
     public function test_admin_can_view_atlet_details_and_download_uploaded_document(): void
     {
         $admin = User::factory()->create(['is_active' => true]);
@@ -122,5 +157,92 @@ class AtletControllerTest extends TestCase
                 'field' => 'dokumen_identitas',
             ]))
             ->assertForbidden();
+    }
+
+    public function test_staff_can_view_and_download_documents_for_atlets_from_any_cabor(): void
+    {
+        $staff = User::factory()->create(['is_active' => true]);
+        $staff->assignRole('staff_koni');
+        $cabor = CabangOlahraga::query()->create([
+            'nama' => 'Voli Staff',
+            'status' => 'aktif',
+        ]);
+        [$atlet, $field] = $this->athleteWithDocument($cabor, 'Atlet Milik Staff');
+
+        $this->actingAs($staff)
+            ->get(route('staff.atlet.index'))
+            ->assertOk()
+            ->assertSeeText('Lihat')
+            ->assertSee(route('staff.atlet.show', $atlet));
+
+        $this->actingAs($staff)
+            ->get(route('staff.atlet.show', $atlet))
+            ->assertOk()
+            ->assertSeeText('Atlet Milik Staff')
+            ->assertSee(route('staff.atlet.document', [
+                'atlet' => $atlet,
+                'field' => $field,
+            ]))
+            ->assertDontSeeText('Edit Data Atlet');
+
+        $this->actingAs($staff)
+            ->get(route('staff.atlet.document', [
+                'atlet' => $atlet,
+                'field' => $field,
+            ]))
+            ->assertDownload('dokumen-identitas.pdf');
+    }
+
+    public function test_admin_cabor_can_only_view_and_download_documents_for_its_own_atlets(): void
+    {
+        $cabor = CabangOlahraga::query()->create([
+            'nama' => 'Karate A',
+            'status' => 'aktif',
+        ]);
+        $otherCabor = CabangOlahraga::query()->create([
+            'nama' => 'Karate B',
+            'status' => 'aktif',
+        ]);
+        $adminCabor = User::factory()->create([
+            'cabang_olahraga_id' => $cabor->id,
+            'is_active' => true,
+        ]);
+        $adminCabor->assignRole('admin_cabor');
+        [$ownedAtlet, $field] = $this->athleteWithDocument($cabor, 'Atlet Cabor A');
+        [$otherAtlet] = $this->athleteWithDocument($otherCabor, 'Atlet Cabor B');
+
+        $this->actingAs($adminCabor)
+            ->get(route('cabor.atlet.index'))
+            ->assertOk()
+            ->assertSeeText('Lihat')
+            ->assertSee(route('cabor.atlet.show', $ownedAtlet))
+            ->assertDontSeeText('Atlet Cabor B');
+
+        $this->actingAs($adminCabor)
+            ->get(route('cabor.atlet.show', $ownedAtlet))
+            ->assertOk()
+            ->assertSeeText('Atlet Cabor A')
+            ->assertSee(route('cabor.atlet.document', [
+                'atlet' => $ownedAtlet,
+                'field' => $field,
+            ]));
+
+        $this->actingAs($adminCabor)
+            ->get(route('cabor.atlet.document', [
+                'atlet' => $ownedAtlet,
+                'field' => $field,
+            ]))
+            ->assertDownload('dokumen-identitas.pdf');
+
+        $this->actingAs($adminCabor)
+            ->get(route('cabor.atlet.show', $otherAtlet))
+            ->assertNotFound();
+
+        $this->actingAs($adminCabor)
+            ->get(route('cabor.atlet.document', [
+                'atlet' => $otherAtlet,
+                'field' => $field,
+            ]))
+            ->assertNotFound();
     }
 }
