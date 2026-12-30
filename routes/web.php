@@ -244,7 +244,11 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
     ->group(function () use ($registerInventoryRoutes) {
 
         Route::resource('cabor', CabangOlahragaController::class)->except(['show']);
-        Route::resource('atlet', AtletController::class)->except(['show']);
+        Route::get('atlet/{atlet}/dokumen/{field}', [AtletController::class, 'downloadDocument'])
+            ->whereNumber('atlet')
+            ->where('field', '[A-Za-z0-9_-]+')
+            ->name('atlet.document');
+        Route::resource('atlet', AtletController::class);
         Route::resource('pelatih', PelatihController::class)->except(['show']);
         Route::resource('struktur-organisasi', StrukturOrganisasiController::class)->except(['show']);
 

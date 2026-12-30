@@ -156,7 +156,7 @@
 
         <div class="overflow-x-auto">
 
-            <table class="w-full min-w-[950px] text-left">
+            <table class="w-full min-w-[1040px] text-left">
 
                 <thead class="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
 
@@ -287,6 +287,14 @@
                             <td class="px-5 py-4">
 
                                 <div class="flex items-center justify-center gap-2">
+
+                                    <a
+                                        href="{{ route('admin.atlet.show', $atlet) }}"
+                                        class="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">
+
+                                        Lihat
+
+                                    </a>
 
                                     <a
                                         href="{{ route('admin.atlet.edit', $atlet) }}"

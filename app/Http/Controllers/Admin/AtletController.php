@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Atlet;
 use App\Models\CabangOlahraga;
+use App\Models\CustomField;
 use App\Support\AccountProvisioner;
 use App\Support\CustomFields\CustomFieldManager;
 use App\Support\ProfileChanges\ProfileChangeFileManager;
@@ -12,8 +13,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AtletController extends Controller
@@ -183,6 +186,71 @@ class AtletController extends Controller
             'cabors' => $cabors,
             'customFields' => app(CustomFieldManager::class)->activeFields('atlet'),
         ]);
+    }
+
+    /**
+     * Detail data atlet.
+     */
+    public function show(Atlet $atlet): View
+    {
+        $atlet->load('cabangOlahraga');
+        $customData = $atlet->custom_data ?? [];
+        $customData = is_array($customData) ? $customData : [];
+        $customFields = CustomField::query()
+            ->forEntity('atlet')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+        $downloadableDocuments = [];
+        $documentPrefix = sprintf('profile-documents/atlet/%d/', $atlet->id);
+
+        foreach ($customFields->where('type', 'file') as $field) {
+            $path = $customData[$field->field_key] ?? null;
+
+            if (
+                is_string($path)
+                && str_starts_with($path, $documentPrefix)
+                && Storage::disk('local')->exists($path)
+            ) {
+                $downloadableDocuments[$field->field_key] = true;
+            }
+        }
+
+        return view('admin.atlet.show', compact(
+            'atlet',
+            'customData',
+            'customFields',
+            'downloadableDocuments'
+        ));
+    }
+
+    /**
+     * Unduh dokumen privat yang terhubung ke profil atlet.
+     */
+    public function downloadDocument(Atlet $atlet, string $field): StreamedResponse
+    {
+        $customField = CustomField::query()
+            ->forEntity('atlet')
+            ->where('field_key', $field)
+            ->where('type', 'file')
+            ->firstOrFail();
+        $path = data_get($atlet->custom_data ?? [], $field);
+        $documentPrefix = sprintf('profile-documents/atlet/%d/', $atlet->id);
+        $disk = Storage::disk('local');
+
+        abort_unless(
+            is_string($path)
+            && str_starts_with($path, $documentPrefix)
+            && $disk->exists($path),
+            404
+        );
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return $disk->download(
+            $path,
+            Str::slug($customField->label).'.'.$extension
+        );
     }
 
     /**
