@@ -2,9 +2,11 @@
 
 namespace App\Support\ProfileChanges;
 
+use App\Models\CustomField;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -14,7 +16,7 @@ class ProfileChangeFileManager
         Request $request,
         string $entityType
     ): array {
-        if (!in_array($entityType, ['atlet', 'pelatih'], true)) {
+        if (! in_array($entityType, ['atlet', 'pelatih'], true)) {
             throw new RuntimeException('Jenis profil tidak valid.');
         }
 
@@ -28,26 +30,93 @@ class ProfileChangeFileManager
                 );
             }
 
+            $files['custom_data'] = $this->storeCustomDataUploads(
+                $request,
+                $entityType
+            );
+
+            return $files;
+        } catch (Throwable $exception) {
+            $this->deleteFiles($files);
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $existingData
+     * @return array{
+     *     custom_data: array<string, mixed>,
+     *     temporary_paths: list<string>,
+     *     permanent_paths: list<string>,
+     *     old_paths: list<string>
+     * }
+     */
+    public function storeProfileDocuments(
+        Request $request,
+        string $entityType,
+        int $profileId,
+        array $existingData
+    ): array {
+        $uploads = $this->storeCustomDataUploads($request, $entityType);
+
+        if ($uploads === []) {
+            return [
+                'custom_data' => $existingData,
+                'temporary_paths' => [],
+                'permanent_paths' => [],
+                'old_paths' => [],
+            ];
+        }
+
+        try {
+            return $this->promoteDocuments(
+                ['custom_data' => array_merge($existingData, $uploads)],
+                ['custom_data' => $existingData],
+                $entityType,
+                $profileId
+            );
+        } catch (Throwable $exception) {
+            $this->deleteFiles(['custom_data' => $uploads]);
+            throw $exception;
+        }
+    }
+
+    private function storeCustomDataUploads(
+        Request $request,
+        string $entityType
+    ): array {
+        $files = [];
+        $allowedFields = CustomField::query()
+            ->forEntity($entityType)
+            ->active()
+            ->where('type', 'file')
+            ->pluck('field_key')
+            ->all();
+
+        try {
             foreach ($request->file('custom_data', []) as $key => $file) {
-                if (!$file) {
+                if (! $file) {
                     continue;
                 }
 
-                if (!$file->isValid()) {
+                if (! in_array((string) $key, $allowedFields, true)) {
+                    throw ValidationException::withMessages([
+                        'custom_data' => 'Dokumen diunggah pada field yang tidak valid.',
+                    ]);
+                }
+
+                if (! $file->isValid()) {
                     throw new RuntimeException(
                         'Dokumen tambahan gagal diunggah.'
                     );
                 }
 
-                $files['custom_data'][$key] = $this->store(
-                    $file,
-                    $entityType
-                );
+                $files[$key] = $this->store($file, $entityType);
             }
 
             return $files;
         } catch (Throwable $exception) {
-            $this->deleteFiles($files);
+            $this->deleteFiles(['custom_data' => $files]);
             throw $exception;
         }
     }
@@ -59,7 +128,7 @@ class ProfileChangeFileManager
             'local'
         );
 
-        if (!$path) {
+        if (! $path) {
             throw new RuntimeException(
                 'Gagal menyimpan dokumen pengajuan.'
             );
@@ -78,7 +147,7 @@ class ProfileChangeFileManager
         string $entityType,
         int $profileId
     ): array {
-        if (!in_array($entityType, ['atlet', 'pelatih'], true)) {
+        if (! in_array($entityType, ['atlet', 'pelatih'], true)) {
             throw new RuntimeException('Jenis profil tidak valid.');
         }
 
@@ -87,11 +156,11 @@ class ProfileChangeFileManager
         $customData = $submittedData['custom_data'] ?? [];
         $oldCustomData = $existingData['custom_data'] ?? [];
 
-        if (!is_array($customData)) {
+        if (! is_array($customData)) {
             $customData = [];
         }
 
-        if (!is_array($oldCustomData)) {
+        if (! is_array($oldCustomData)) {
             $oldCustomData = [];
         }
 
@@ -105,13 +174,13 @@ class ProfileChangeFileManager
                     'profile-change-requests/'.$entityType.'/';
 
                 if (
-                    !is_string($path)
-                    || !str_starts_with($path, $temporaryPrefix)
+                    ! is_string($path)
+                    || ! str_starts_with($path, $temporaryPrefix)
                 ) {
                     continue;
                 }
 
-                if (!$disk->exists($path)) {
+                if (! $disk->exists($path)) {
                     throw new RuntimeException(
                         'Dokumen pengajuan tidak ditemukan: '.$key
                     );
@@ -121,7 +190,7 @@ class ProfileChangeFileManager
                     pathinfo($path, PATHINFO_EXTENSION)
                 );
 
-                if (!in_array(
+                if (! in_array(
                     $extension,
                     ['pdf', 'jpg', 'jpeg', 'png'],
                     true
@@ -139,7 +208,7 @@ class ProfileChangeFileManager
                     $extension
                 );
 
-                if (!$disk->copy($path, $newPath)) {
+                if (! $disk->copy($path, $newPath)) {
                     throw new RuntimeException(
                         'Dokumen gagal dipindahkan ke penyimpanan permanen.'
                     );
@@ -186,7 +255,7 @@ class ProfileChangeFileManager
     {
         $paths = [];
 
-        if (!empty($data['foto_path'])) {
+        if (! empty($data['foto_path'])) {
             $paths[] = $data['foto_path'];
         }
 
@@ -220,7 +289,7 @@ class ProfileChangeFileManager
         $disk = Storage::disk('local');
 
         foreach (array_unique($paths) as $path) {
-            if (!is_string($path)) {
+            if (! is_string($path)) {
                 continue;
             }
 

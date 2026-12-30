@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Atlet;
 use App\Models\CabangOlahraga;
+use App\Models\CustomField;
 use App\Models\IzinLatihan;
 use App\Models\Pelatih;
 use App\Models\Pengurus;
@@ -448,6 +449,144 @@ class WorkflowAndAutomaticAccountsTest extends TestCase
         ])->assertRedirect(route('admin.atlet.index'));
 
         $this->assertSame($originalPassword, $user->fresh()->password);
+    }
+
+    public function test_admin_can_retain_and_replace_required_pdf_documents_for_atlet_and_pelatih(): void
+    {
+        $cabor = $this->cabor();
+        $admin = $this->adminKoni();
+        [, $atlet] = $this->atletAccount($cabor, 'dokumen-atlet@example.test');
+        [, $pelatih] = $this->pelatihAccount($cabor, 'dokumen-pelatih@example.test');
+
+        $atlet->update([
+            'nik' => '3301000000000101',
+            'tanggal_lahir' => '2003-01-13',
+        ]);
+
+        $profiles = [
+            [
+                'atlet',
+                $atlet,
+                'admin.atlet.update',
+                [
+                    'cabang_olahraga_id' => $cabor->id,
+                    'nama_lengkap' => $atlet->nama_lengkap,
+                    'nik' => $atlet->nik,
+                    'jenis_kelamin' => 'L',
+                    'tanggal_lahir' => '2003-01-13',
+                    'email' => $atlet->email,
+                    'status' => 'aktif',
+                ],
+            ],
+            [
+                'pelatih',
+                $pelatih,
+                'admin.pelatih.update',
+                [
+                    'cabang_olahraga_id' => $cabor->id,
+                    'nama_lengkap' => $pelatih->nama_lengkap,
+                    'jenis_kelamin' => 'L',
+                    'email' => $pelatih->email,
+                    'status' => 'aktif',
+                ],
+            ],
+        ];
+
+        foreach ($profiles as [$entityType, $profile, $routeName, $payload]) {
+            $fieldKey = 'dokumen_pendukung';
+            $oldPath = "profile-documents/{$entityType}/{$profile->id}/dokumen-lama.pdf";
+
+            CustomField::query()->create([
+                'entity_type' => $entityType,
+                'label' => 'Dokumen Pendukung',
+                'field_key' => $fieldKey,
+                'type' => 'file',
+                'is_required' => true,
+                'is_active' => true,
+            ]);
+            Storage::disk('local')->put($oldPath, 'dokumen lama');
+            $profile->update(['custom_data' => [$fieldKey => $oldPath]]);
+
+            $this->actingAs($admin)
+                ->put(route($routeName, $profile), $payload)
+                ->assertRedirect(route("admin.{$entityType}.index"));
+
+            $this->assertSame($oldPath, $profile->fresh()->custom_data[$fieldKey]);
+            Storage::disk('local')->assertExists($oldPath);
+
+            $this->actingAs($admin)
+                ->put(route($routeName, $profile), [
+                    ...$payload,
+                    'custom_data' => [
+                        $fieldKey => UploadedFile::fake()->create(
+                            'dokumen-baru.pdf',
+                            100,
+                            'application/pdf'
+                        ),
+                    ],
+                ])
+                ->assertRedirect(route("admin.{$entityType}.index"));
+
+            $newPath = $profile->fresh()->custom_data[$fieldKey];
+            $this->assertNotSame($oldPath, $newPath);
+            Storage::disk('local')->assertExists($newPath);
+            Storage::disk('local')->assertMissing($oldPath);
+        }
+
+    }
+
+    public function test_admin_can_create_atlet_and_pelatih_with_pdf_documents(): void
+    {
+        $cabor = $this->cabor();
+        $admin = $this->adminKoni();
+
+        foreach (['atlet', 'pelatih'] as $entityType) {
+            $fieldKey = 'dokumen_pendukung';
+            CustomField::query()->create([
+                'entity_type' => $entityType,
+                'label' => 'Dokumen Pendukung',
+                'field_key' => $fieldKey,
+                'type' => 'file',
+                'is_required' => true,
+                'is_active' => true,
+            ]);
+
+            $payload = [
+                'cabang_olahraga_id' => $cabor->id,
+                'nama_lengkap' => 'Profil Dokumen '.ucfirst($entityType),
+                'jenis_kelamin' => 'L',
+                'email' => $entityType.'-dokumen@example.test',
+                'status' => 'aktif',
+                'custom_data' => [
+                    $fieldKey => UploadedFile::fake()->create(
+                        $entityType.'-dokumen.pdf',
+                        100,
+                        'application/pdf'
+                    ),
+                ],
+            ];
+            $routeName = "admin.{$entityType}.store";
+
+            if ($entityType === 'atlet') {
+                $payload['nik'] = '3301000000000111';
+                $payload['tanggal_lahir'] = '2003-01-13';
+            }
+
+            $this->actingAs($admin)
+                ->post(route($routeName), $payload)
+                ->assertRedirect(route("admin.{$entityType}.index"));
+
+            $profile = $entityType === 'atlet'
+                ? Atlet::query()->where('email', $payload['email'])->firstOrFail()
+                : Pelatih::query()->where('email', $payload['email'])->firstOrFail();
+            $documentPath = $profile->custom_data[$fieldKey];
+
+            Storage::disk('local')->assertExists($documentPath);
+            $this->assertStringStartsWith(
+                "profile-documents/{$entityType}/{$profile->id}/",
+                $documentPath
+            );
+        }
     }
 
     public function test_existing_athlete_cannot_login_using_birth_date_instead_of_existing_password(): void

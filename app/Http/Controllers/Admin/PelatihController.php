@@ -3,16 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Pelatih;
 use App\Models\CabangOlahraga;
+use App\Models\Pelatih;
 use App\Support\AccountProvisioner;
 use App\Support\CustomFields\CustomFieldManager;
-use Illuminate\Http\Request;
+use App\Support\ProfileChanges\ProfileChangeFileManager;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
-use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Throwable;
 
 class PelatihController extends Controller
@@ -74,7 +75,6 @@ class PelatihController extends Controller
         ));
     }
 
-
     /**
      * Form tambah pelatih.
      */
@@ -85,12 +85,11 @@ class PelatihController extends Controller
             ->get();
 
         return view('admin.pelatih.create', [
-            'pelatih' => new Pelatih(),
+            'pelatih' => new Pelatih,
             'cabors' => $cabors,
             'customFields' => app(CustomFieldManager::class)->activeFields('pelatih'),
         ]);
     }
-
 
     /**
      * Simpan pelatih baru.
@@ -98,6 +97,7 @@ class PelatihController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $fieldManager = app(CustomFieldManager::class);
+        $fileManager = app(ProfileChangeFileManager::class);
         $validated = $request->validate(array_merge([
             'cabang_olahraga_id' => [
                 'required',
@@ -121,6 +121,7 @@ class PelatihController extends Controller
         $validated['custom_data'] = $fieldManager->validatedValues($request, 'pelatih');
 
         $photoPath = null;
+        $documentChanges = null;
         if ($request->hasFile('foto')) {
             $photoPath = $request->file('foto')->store('pelatih', 'public');
             $validated['foto_path'] = $photoPath;
@@ -128,8 +129,17 @@ class PelatihController extends Controller
         unset($validated['foto']);
 
         try {
-            DB::transaction(function () use ($validated, &$pelatih) {
+            DB::transaction(function () use ($validated, &$pelatih, &$documentChanges, $fileManager, $request) {
                 $pelatih = Pelatih::create($validated);
+                $documentChanges = $fileManager->storeProfileDocuments(
+                    $request,
+                    'pelatih',
+                    (int) $pelatih->id,
+                    $validated['custom_data']
+                );
+                $pelatih->update([
+                    'custom_data' => $documentChanges['custom_data'],
+                ]);
 
                 $user = AccountProvisioner::create(
                     $pelatih->nama_lengkap,
@@ -146,8 +156,16 @@ class PelatihController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
+            if ($documentChanges !== null) {
+                $fileManager->deletePaths(array_merge(
+                    $documentChanges['temporary_paths'],
+                    $documentChanges['permanent_paths']
+                ));
+            }
             throw $exception;
         }
+
+        $fileManager->deletePaths($documentChanges['temporary_paths']);
 
         return redirect()
             ->route('admin.pelatih.index')
@@ -168,7 +186,6 @@ class PelatihController extends Controller
         ]);
     }
 
-
     /**
      * Update data pelatih.
      */
@@ -183,6 +200,8 @@ class PelatihController extends Controller
         }
 
         $fieldManager = app(CustomFieldManager::class);
+        $fileManager = app(ProfileChangeFileManager::class);
+        $existingCustomData = $pelatih->custom_data ?? [];
         $validated = $request->validate(array_merge([
             'cabang_olahraga_id' => ['required', 'integer', 'exists:cabang_olahraga,id'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
@@ -203,10 +222,11 @@ class PelatihController extends Controller
             'pengalaman_tahun' => ['nullable', 'integer', 'min:0', 'max:60'],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ], $fieldManager->validationRules('pelatih')));
-        $validated['custom_data'] = $fieldManager->validatedValues($request, 'pelatih', $pelatih->custom_data ?? []);
+        ], $fieldManager->validationRules('pelatih', $existingCustomData)));
+        $validated['custom_data'] = $fieldManager->validatedValues($request, 'pelatih', $existingCustomData);
 
         $photoPath = null;
+        $documentChanges = null;
         if ($request->hasFile('foto')) {
             $photoPath = $request->file('foto')->store('pelatih', 'public');
             $validated['foto_path'] = $photoPath;
@@ -216,7 +236,14 @@ class PelatihController extends Controller
         $oldPhoto = $pelatih->foto_path;
 
         try {
-            DB::transaction(function () use ($pelatih, $validated) {
+            DB::transaction(function () use ($pelatih, &$validated, &$documentChanges, $fileManager, $request) {
+                $documentChanges = $fileManager->storeProfileDocuments(
+                    $request,
+                    'pelatih',
+                    (int) $pelatih->id,
+                    $validated['custom_data']
+                );
+                $validated['custom_data'] = $documentChanges['custom_data'];
                 $pelatih->update($validated);
 
                 $user = $pelatih->user;
@@ -242,8 +269,19 @@ class PelatihController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
+            if ($documentChanges !== null) {
+                $fileManager->deletePaths(array_merge(
+                    $documentChanges['temporary_paths'],
+                    $documentChanges['permanent_paths']
+                ));
+            }
             throw $exception;
         }
+
+        $fileManager->deletePaths(array_merge(
+            $documentChanges['temporary_paths'],
+            $documentChanges['old_paths']
+        ));
 
         if ($photoPath && $oldPhoto) {
             Storage::disk('public')->delete($oldPhoto);

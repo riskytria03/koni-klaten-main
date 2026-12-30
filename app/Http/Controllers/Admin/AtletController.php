@@ -7,6 +7,7 @@ use App\Models\Atlet;
 use App\Models\CabangOlahraga;
 use App\Support\AccountProvisioner;
 use App\Support\CustomFields\CustomFieldManager;
+use App\Support\ProfileChanges\ProfileChangeFileManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -96,6 +97,7 @@ class AtletController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $fieldManager = app(CustomFieldManager::class);
+        $fileManager = app(ProfileChangeFileManager::class);
         $validated = $request->validate(array_merge([
             'cabang_olahraga_id' => [
                 'required',
@@ -116,6 +118,7 @@ class AtletController extends Controller
         $validated['custom_data'] = $fieldManager->validatedValues($request, 'atlet');
 
         $photoPath = null;
+        $documentChanges = null;
         if ($request->hasFile('foto')) {
             $photoPath = $request->file('foto')->store('atlet', 'public');
             $validated['foto_path'] = $photoPath;
@@ -124,8 +127,17 @@ class AtletController extends Controller
         unset($validated['foto']);
 
         try {
-            DB::transaction(function () use ($validated, &$atlet) {
+            DB::transaction(function () use ($validated, &$atlet, &$documentChanges, $fileManager, $request) {
                 $atlet = Atlet::create($validated);
+                $documentChanges = $fileManager->storeProfileDocuments(
+                    $request,
+                    'atlet',
+                    (int) $atlet->id,
+                    $validated['custom_data']
+                );
+                $atlet->update([
+                    'custom_data' => $documentChanges['custom_data'],
+                ]);
 
                 $user = AccountProvisioner::create(
                     $atlet->nama_lengkap,
@@ -143,8 +155,16 @@ class AtletController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
+            if ($documentChanges !== null) {
+                $fileManager->deletePaths(array_merge(
+                    $documentChanges['temporary_paths'],
+                    $documentChanges['permanent_paths']
+                ));
+            }
             throw $exception;
         }
+
+        $fileManager->deletePaths($documentChanges['temporary_paths']);
 
         return redirect()
             ->route('admin.atlet.index')
@@ -181,6 +201,8 @@ class AtletController extends Controller
             ->ignore($atlet->id);
 
         $fieldManager = app(CustomFieldManager::class);
+        $fileManager = app(ProfileChangeFileManager::class);
+        $existingCustomData = $atlet->custom_data ?? [];
         $validated = $request->validate(array_merge([
             'cabang_olahraga_id' => ['required', 'integer', 'exists:cabang_olahraga,id'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
@@ -198,10 +220,11 @@ class AtletController extends Controller
             ],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ], $fieldManager->validationRules('atlet')));
-        $validated['custom_data'] = $fieldManager->validatedValues($request, 'atlet', $atlet->custom_data ?? []);
+        ], $fieldManager->validationRules('atlet', $existingCustomData)));
+        $validated['custom_data'] = $fieldManager->validatedValues($request, 'atlet', $existingCustomData);
 
         $photoPath = null;
+        $documentChanges = null;
         if ($request->hasFile('foto')) {
             $photoPath = $request->file('foto')->store('atlet', 'public');
             $validated['foto_path'] = $photoPath;
@@ -211,7 +234,14 @@ class AtletController extends Controller
         $oldPhoto = $atlet->foto_path;
 
         try {
-            DB::transaction(function () use ($atlet, $validated) {
+            DB::transaction(function () use ($atlet, &$validated, &$documentChanges, $fileManager, $request) {
+                $documentChanges = $fileManager->storeProfileDocuments(
+                    $request,
+                    'atlet',
+                    (int) $atlet->id,
+                    $validated['custom_data']
+                );
+                $validated['custom_data'] = $documentChanges['custom_data'];
                 $atlet->update($validated);
 
                 $user = $atlet->user;
@@ -238,8 +268,19 @@ class AtletController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
+            if ($documentChanges !== null) {
+                $fileManager->deletePaths(array_merge(
+                    $documentChanges['temporary_paths'],
+                    $documentChanges['permanent_paths']
+                ));
+            }
             throw $exception;
         }
+
+        $fileManager->deletePaths(array_merge(
+            $documentChanges['temporary_paths'],
+            $documentChanges['old_paths']
+        ));
 
         if ($photoPath && $oldPhoto) {
             Storage::disk('public')->delete($oldPhoto);
