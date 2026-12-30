@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -44,6 +45,7 @@ class Surat extends Model
         'reply_to_surat_id',
         'file_path',
         'file_original_name',
+        'in_document_archive',
         'staff_attachment_path',
         'staff_attachment_original_name',
         'admin_response_path',
@@ -68,6 +70,40 @@ class Surat extends Model
             'diputuskan_at' => 'datetime',
             'disampaikan_at' => 'datetime',
         ];
+    }
+
+    public function scopeVisibleFor(Builder $query, User $user, string $prefix): void
+    {
+        self::applyVisibility($query, $user, $prefix);
+    }
+
+    public static function applyVisibility(Builder $query, User $user, string $prefix, string $cabor = 'cabang_olahraga_id', string $status = 'status', string $creator = 'created_by'): void
+    {
+        if ($prefix === 'cabor') {
+            if (! $user->cabang_olahraga_id) {
+                $query->whereRaw('1 = 0');
+
+                return;
+            }
+
+            $query->where($cabor, $user->cabang_olahraga_id)
+                ->where($status, '!=', self::STATUS_PERLU_REVISI_STAFF);
+        } elseif ($prefix === 'staff') {
+            $query->where(function (Builder $nested) use ($user, $status, $creator): void {
+                $nested->where($status, '!=', self::STATUS_DRAFT)
+                    ->orWhere($creator, $user->id);
+            });
+        } else {
+            $query->where(function (Builder $nested) use ($user, $status, $creator): void {
+                $nested->whereIn($status, [
+                    self::STATUS_DITERUSKAN,
+                    self::STATUS_PERLU_REVISI_STAFF,
+                    self::STATUS_MENUNGGU_PENYAMPAIAN,
+                    self::STATUS_DITERIMA,
+                    self::STATUS_DITOLAK,
+                ])->orWhere($creator, $user->id);
+            });
+        }
     }
 
     public function cabangOlahraga(): BelongsTo

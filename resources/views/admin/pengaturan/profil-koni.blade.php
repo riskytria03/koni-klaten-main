@@ -23,6 +23,15 @@
         @csrf
         @method('PUT')
         <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+            <h3 class="text-lg font-black">Pengaturan persuratan</h3>
+            <input type="hidden" name="letter_editor_enabled" value="0">
+            <label class="mt-3 flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" name="letter_editor_enabled" value="1" @checked(old('letter_editor_enabled', $profil->letter_editor_enabled)) class="rounded border-gray-300 text-red-600">
+                Aktifkan penulisan surat dan kop langsung di website
+            </label>
+            <p class="mt-2 text-xs text-gray-500">Jika nonaktif, pengguna mengunggah surat. Surat lama tetap tersimpan.</p>
+        </section>
+        <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
             <h3 class="text-lg font-black">Identitas organisasi</h3>
             <p class="mt-1 text-xs text-gray-500">Nama dan slogan yang tampil di portal publik.</p>
             <div class="mt-5 grid gap-5 sm:grid-cols-2">

@@ -381,6 +381,8 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni|sekretaris_koni|staff_kon
     ->name('arsip-dokumen.')
     ->group(function () {
         Route::get('/', [DocumentArchiveController::class, 'index'])->name('index');
+        Route::get('/surat/{surat}/berkas/{jenis}/preview', [DocumentArchiveController::class, 'previewLetterFile'])->name('surat.preview');
+        Route::post('/surat/{surat}/berkas/{jenis}', [DocumentArchiveController::class, 'saveLetterFile'])->name('surat.store');
         Route::post('/folders', [DocumentArchiveController::class, 'storeFolder'])->name('folders.store');
         Route::put('/folders/{documentFolder}', [DocumentArchiveController::class, 'updateFolder'])->name('folders.update');
         Route::delete('/folders/{documentFolder}', [DocumentArchiveController::class, 'destroyFolder'])->name('folders.destroy');

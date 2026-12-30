@@ -28,6 +28,38 @@
         <p class="mt-2 max-w-3xl text-sm leading-relaxed text-gray-200">Simpan dokumen dalam folder bersama. Cari nama dokumen atau folder, lalu filter berdasarkan folder tanpa menekan tombol pencarian.</p>
     </section>
 
+    <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h3 class="text-lg font-black text-gray-900">Arsip Surat Sebelumnya</h3>
+        <p class="mt-1 text-sm text-gray-500">Surat yang sebelumnya diarsipkan otomatis tetap tersedia di sini. Untuk surat baru, simpan file secara manual ke folder dokumen.</p>
+        <div class="mt-4 space-y-3">
+            @forelse ($letters->getCollection()->groupBy(fn ($letter) => $letter->cabang_olahraga_id ?? 'koni') as $branchLetters)
+                <details class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                    <summary class="cursor-pointer font-bold text-gray-900">{{ $branchLetters->first()->cabangOlahraga?->nama ?? 'KONI' }}</summary>
+                    <div class="mt-3 space-y-2">
+                        @foreach ($branchLetters->groupBy('jenis_surat') as $jenis => $categoryLetters)
+                            <details class="rounded-lg border border-gray-200 bg-white p-3">
+                                <summary class="cursor-pointer text-sm font-bold text-gray-700">{{ \App\Models\Surat::jenisSuratLabels()[$jenis] ?? $jenis }}</summary>
+                                <ul class="mt-3 space-y-2">
+                                    @foreach ($categoryLetters as $letter)
+                                        <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                            <a class="font-semibold text-gray-900 hover:underline" href="{{ route($letterRouteBase.'.show', $letter) }}">{{ $letter->perihal }}</a>
+                                            @if ($letter->file_path)
+                                                <a class="font-bold text-red-600 hover:underline" href="{{ route($letterRouteBase.'.file', [$letter, 'asli']) }}">Unduh {{ $letter->file_original_name }}</a>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endforeach
+                    </div>
+                </details>
+            @empty
+                <p class="text-sm text-gray-500">Belum ada arsip surat sebelumnya yang dapat Anda akses.</p>
+            @endforelse
+        </div>
+        <div class="mt-4">{{ $letters->links() }}</div>
+    </section>
+
     <section class="grid gap-3 sm:grid-cols-3">
         @foreach ([['Folder', $stats['folders']], ['Dokumen', $stats['documents']], ['Total ukuran', number_format($stats['size'] / 1048576, 2, ',', '.').' MB']] as [$label, $value])
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

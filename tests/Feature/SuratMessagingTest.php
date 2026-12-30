@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\CabangOlahraga;
+use App\Models\DocumentFolder;
+use App\Models\StoredDocument;
 use App\Models\Surat;
 use App\Models\SuratMessage;
 use App\Models\User;
@@ -181,6 +183,59 @@ class SuratMessagingTest extends TestCase
             ->get(route('cabor.surat.pesan.file', [$surat, $message]))
             ->assertNotFound();
     }
+
+    public function test_message_attachments_can_be_previewed_and_manually_archived(): void
+    {
+        $cabor = $this->cabor('Arsip Pesan');
+        $creator = $this->user('admin_cabor', $cabor);
+        $other = $this->user('admin_cabor', $this->cabor('Arsip Pesan Lain'));
+        $staff = $this->user('staff_koni');
+        $surat = $this->surat($cabor, $creator, $staff);
+        $folder = DocumentFolder::create(['name' => 'Lampiran Pesan', 'created_by' => $staff->id]);
+        Storage::disk('local')->put('surat/pesan/lampiran.pdf', "%PDF-1.4\n%%EOF");
+        $message = $surat->messages()->create([
+            'sender_id' => $staff->id,
+            'sender_role' => 'staff_koni',
+            'message_type' => SuratMessage::TYPE_DISPOSISI,
+            'attachment_path' => 'surat/pesan/lampiran.pdf',
+            'attachment_original_name' => 'pesan.pdf',
+        ]);
+        $url = route('arsip-dokumen.surat.preview', [$surat, 'pesan', 'message_id' => $message->id]);
+        $this->actingAs($creator)->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->post(route('arsip-dokumen.surat.store', [$surat, 'pesan']), [
+            'folder_id' => $folder->id, 'message_id' => $message->id,
+        ])->assertSessionHasNoErrors();
+        $document = StoredDocument::query()->where('original_name', 'pesan.pdf')->firstOrFail();
+        $this->get(route('arsip-dokumen.index', ['folder_id' => $folder->id]))->assertSee('pesan.pdf');
+        $this->actingAs($other)->get($url)->assertNotFound();
+        $this->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+        $this->actingAs($staff)->post(route('arsip-dokumen.surat.store', [$surat, 'pesan']), [
+            'folder_id' => $folder->id, 'message_id' => 99999,
+        ])->assertNotFound();
+    }
+
+    public function test_staff_and_leadership_attachments_remain_hidden_from_cabor_until_delivery(): void
+    {
+        $cabor = $this->cabor('Arsip Keputusan');
+        $creator = $this->user('admin_cabor', $cabor);
+        $staff = $this->user('staff_koni');
+        $surat = $this->surat($cabor, $creator, $staff);
+        $folder = DocumentFolder::create(['name' => 'Keputusan surat', 'created_by' => $staff->id]);
+        Storage::disk('local')->put('surat/keputusan.pdf', "%PDF-1.4\n%%EOF");
+        $surat->update([
+            'admin_response_path' => 'surat/keputusan.pdf',
+            'admin_response_original_name' => 'keputusan.pdf',
+        ]);
+        $this->actingAs($creator)->get(route('arsip-dokumen.surat.preview', [$surat, 'balasan']))->assertNotFound();
+        $this->post(route('arsip-dokumen.surat.store', [$surat, 'balasan']), ['folder_id' => $folder->id])->assertNotFound();
+        $this->actingAs($staff)->post(route('arsip-dokumen.surat.store', [$surat, 'balasan']), ['folder_id' => $folder->id])->assertSessionHasNoErrors();
+        $document = StoredDocument::query()->where('original_name', 'keputusan.pdf')->firstOrFail();
+        $this->actingAs($creator)->get(route('arsip-dokumen.index'))->assertDontSee('keputusan.pdf');
+        $this->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+        $surat->update(['status' => Surat::STATUS_DITERIMA]);
+        $this->get(route('arsip-dokumen.documents.download', $document))->assertDownload('keputusan.pdf');
+    }
+
     public function test_ketua_and_sekretaris_can_reply_without_changing_surat_decision_or_status_and_admin_master_cannot_reply(): void
     {
         $cabor = $this->cabor('Tenis Meja Pesan Pimpinan');
@@ -244,5 +299,4 @@ class SuratMessagingTest extends TestCase
         $this->assertSame($originalDecision, $surat->keputusan_admin);
         $this->assertSame(2, $surat->messages()->where('message_type', SuratMessage::TYPE_BALASAN)->count());
     }
-
 }

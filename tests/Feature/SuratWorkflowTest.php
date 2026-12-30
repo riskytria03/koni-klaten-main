@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CabangOlahraga;
+use App\Models\DocumentFolder;
+use App\Models\ProfilKoni;
+use App\Models\StoredDocument;
 use App\Models\Surat;
 use App\Models\TemplateSurat;
 use App\Models\User;
@@ -254,7 +257,8 @@ class SuratWorkflowTest extends TestCase
             $this->actingAs($user)
                 ->get(route($routeName))
                 ->assertOk()
-                ->assertSee('Editor Surat KONI');
+                ->assertSee('Buat Surat KONI')
+                ->assertDontSee('data-letter-editor');
         }
 
         $athlete = $this->userWithRole('atlet');
@@ -265,6 +269,7 @@ class SuratWorkflowTest extends TestCase
 
     public function test_editor_submission_sanitizes_content_and_uses_the_shared_letterhead(): void
     {
+        ProfilKoni::current()->update(['letter_editor_enabled' => true]);
         $admin = $this->userWithRole('admin_koni');
         $staff = $this->userWithRole('staff_koni');
 
@@ -298,8 +303,224 @@ class SuratWorkflowTest extends TestCase
             ->assertDontSee('window.pwned');
     }
 
+    public function test_disabled_editor_requires_upload_and_preserves_existing_editor_content(): void
+    {
+        $cabor = $this->cabor('Cabor Dokumen');
+        $user = $this->userWithRole('admin_cabor', $cabor);
+        $payload = [
+            'perihal' => 'Surat dokumen',
+            'jenis_surat' => 'lpj',
+            'tanggal_surat' => now()->toDateString(),
+            'body_html' => '<p>Isi yang tidak diizinkan</p>',
+        ];
+
+        $this->actingAs($user)->post(route('cabor.surat.store'), $payload)
+            ->assertSessionHasErrors('file');
+        $this->post(route('cabor.surat.store'), $payload + [
+            'file' => UploadedFile::fake()->create('surat.pdf', 20, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+
+        $surat = Surat::query()->where('perihal', 'Surat dokumen')->firstOrFail();
+        $this->assertNull($surat->body_html);
+        $surat->update([
+            'body_html' => '<p>Isi lama</p>',
+            'penerima_nama' => 'Penerima lama',
+            'unit_name' => 'Unit lama',
+        ]);
+        $this->put(route('cabor.surat.update', $surat), $payload + ['submit' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('cabor.surat.show', $surat));
+
+        $surat->refresh();
+        $this->assertSame('<p>Isi lama</p>', $surat->body_html);
+        $this->assertSame('Penerima lama', $surat->penerima_nama);
+        $this->assertSame('Unit lama', $surat->unit_name);
+        $this->assertSame(Surat::STATUS_DIAJUKAN, $surat->status);
+    }
+
+    public function test_only_master_admin_can_enable_letter_editor(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $ketua = $this->userWithRole('ketua_koni');
+        $data = [
+            'nama_organisasi' => 'KONI Klaten',
+            'nama_singkat' => 'KONI',
+            'letter_editor_enabled' => '1',
+        ];
+
+        $this->actingAs($ketua)->put(route('admin.settings.update'), $data)->assertForbidden();
+        $this->assertFalse(ProfilKoni::current()->letter_editor_enabled);
+        $this->actingAs($admin)->put(route('admin.settings.update'), $data)->assertSessionHasNoErrors();
+        $this->assertTrue(ProfilKoni::current()->letter_editor_enabled);
+        $this->get(route('admin.persuratan.create'))->assertSee('data-letter-editor');
+    }
+
+    public function test_uploaded_letter_and_reply_can_be_sent_without_the_editor(): void
+    {
+        $cabor = $this->cabor('Cabang Kirim Unggahan');
+        $creator = $this->userWithRole('admin_cabor', $cabor);
+        $staff = $this->userWithRole('staff_koni');
+
+        $this->actingAs($creator)->post(route('cabor.surat.store'), [
+            'perihal' => 'Surat langsung dikirim',
+            'jenis_surat' => 'lpj',
+            'tanggal_surat' => now()->toDateString(),
+            'file' => UploadedFile::fake()->create('keterangan.pdf', 20, 'application/pdf'),
+            'submit' => '1',
+        ])->assertSessionHasNoErrors();
+        $original = Surat::query()->where('perihal', 'Surat langsung dikirim')->firstOrFail();
+        $this->assertSame(Surat::STATUS_DIAJUKAN, $original->status);
+
+        $this->actingAs($staff)->post(route('staff.surat.reply.store', $original), [
+            'perihal' => 'Balasan dengan unggahan',
+            'tanggal_surat' => now()->toDateString(),
+            'file' => UploadedFile::fake()->create('balasan.pdf', 20, 'application/pdf'),
+            'submit' => '1',
+        ])->assertSessionHasNoErrors();
+        $reply = Surat::query()->where('perihal', 'Balasan dengan unggahan')->firstOrFail();
+        $this->assertSame(Surat::STATUS_DIAJUKAN, $reply->status);
+        $this->assertSame($cabor->id, $reply->cabang_olahraga_id);
+        $this->get(route('arsip-dokumen.index'))->assertDontSee('balasan.pdf');
+    }
+
+    public function test_new_letter_archive_follows_cabor_and_workflow_permissions(): void
+    {
+        $cabor = $this->cabor('Cabang Arsip Satu');
+        $otherCabor = $this->cabor('Cabang Arsip Dua');
+        $creator = $this->userWithRole('admin_cabor', $cabor);
+        $other = $this->userWithRole('admin_cabor', $otherCabor);
+        $staff = $this->userWithRole('staff_koni');
+        $ketua = $this->userWithRole('ketua_koni');
+        $secretary = $this->userWithRole('sekretaris_koni');
+
+        $this->actingAs($creator)->post(route('cabor.surat.store'), [
+            'perihal' => 'Dokumen arsip cabang satu',
+            'jenis_surat' => 'lpj',
+            'tanggal_surat' => now()->toDateString(),
+            'file' => UploadedFile::fake()->create('arsip.pdf', 20, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+        $surat = Surat::query()->where('perihal', 'Dokumen arsip cabang satu')->firstOrFail();
+        $surat->update(['in_document_archive' => true]);
+
+        $this->get(route('arsip-dokumen.index'))
+            ->assertSee('Cabang Arsip Satu')->assertSee('Laporan Pertanggungjawaban (LPJ)')
+            ->assertSee('Dokumen arsip cabang satu')->assertSee('arsip.pdf');
+        $this->actingAs($other)->get(route('arsip-dokumen.index'))->assertDontSee('Dokumen arsip cabang satu');
+        $this->get(route('cabor.surat.file', [$surat, 'asli']))->assertNotFound();
+        $this->actingAs($staff)->get(route('arsip-dokumen.index'))->assertDontSee('Dokumen arsip cabang satu');
+        $this->get(route('staff.surat.file', [$surat, 'asli']))->assertNotFound();
+
+        $this->actingAs($creator)->post(route('cabor.surat.submit', $surat))->assertSessionHasNoErrors();
+        $this->actingAs($staff)->get(route('arsip-dokumen.index'))->assertSee('Dokumen arsip cabang satu');
+        $this->get(route('staff.surat.file', [$surat, 'asli']))->assertDownload('arsip.pdf');
+        $this->actingAs($ketua)->get(route('arsip-dokumen.index'))->assertDontSee('Dokumen arsip cabang satu');
+        $this->actingAs($staff)->post(route('staff.surat.teruskan', $surat), [])->assertSessionHasNoErrors();
+        $this->actingAs($ketua)->get(route('arsip-dokumen.index'))->assertSee('Dokumen arsip cabang satu');
+        $this->actingAs($secretary)->get(route('arsip-dokumen.index'))->assertSee('Dokumen arsip cabang satu');
+        $this->get(route('sekretaris.surat.file', [$surat, 'asli']))->assertDownload('arsip.pdf');
+
+        $surat->update(['in_document_archive' => false]);
+        $this->get(route('arsip-dokumen.index'))->assertDontSee('Dokumen arsip cabang satu');
+    }
+
+    public function test_archived_letter_tracks_category_replacement_and_deletion(): void
+    {
+        $cabor = $this->cabor('Cabang Arsip Pembaruan');
+        $user = $this->userWithRole('admin_cabor', $cabor);
+        $data = [
+            'perihal' => 'Surat yang diperbarui',
+            'jenis_surat' => 'lpj',
+            'tanggal_surat' => now()->toDateString(),
+        ];
+        $this->actingAs($user)->post(route('cabor.surat.store'), $data + [
+            'file' => UploadedFile::fake()->create('awal.pdf', 20, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+        $surat = Surat::query()->where('perihal', $data['perihal'])->firstOrFail();
+        $surat->update(['in_document_archive' => true]);
+        $oldPath = $surat->file_path;
+
+        $this->put(route('cabor.surat.update', $surat), array_merge($data, [
+            'jenis_surat' => 'peminjaman',
+            'file' => UploadedFile::fake()->create('pengganti.pdf', 20, 'application/pdf'),
+        ]))->assertSessionHasNoErrors();
+        $surat->refresh();
+        Storage::disk('local')->assertMissing($oldPath);
+        Storage::disk('local')->assertExists($surat->file_path);
+        $this->get(route('arsip-dokumen.index'))
+            ->assertSee('Surat Peminjaman')
+            ->assertSee('pengganti.pdf')
+            ->assertDontSee('awal.pdf');
+
+        $path = $surat->file_path;
+        $this->delete(route('cabor.surat.destroy', $surat))->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($path);
+        $this->get(route('arsip-dokumen.index'))->assertDontSee('Surat yang diperbarui');
+    }
+
+    public function test_letter_files_are_saved_manually_as_protected_snapshots(): void
+    {
+        $cabor = $this->cabor('Arsip Manual');
+        $otherCabor = $this->cabor('Arsip Cabang Lain');
+        $creator = $this->userWithRole('admin_cabor', $cabor);
+        $other = $this->userWithRole('admin_cabor', $otherCabor);
+        $staff = $this->userWithRole('staff_koni');
+        $ketua = $this->userWithRole('ketua_koni');
+        $folder = DocumentFolder::create(['name' => 'Surat pilihan', 'created_by' => $creator->id]);
+        $data = ['perihal' => 'Surat manual rahasia', 'jenis_surat' => 'lpj', 'tanggal_surat' => now()->toDateString()];
+        $this->actingAs($creator)->post(route('cabor.surat.store'), $data + [
+            'file' => UploadedFile::fake()->createWithContent('awal.pdf', "%PDF-1.4\n%%EOF"),
+        ])->assertSessionHasNoErrors();
+        $surat = Surat::query()->where('perihal', $data['perihal'])->firstOrFail();
+        $this->get(route('arsip-dokumen.index'))->assertDontSee('Surat manual rahasia');
+        $this->get(route('cabor.surat.show', $surat))->assertSee('Simpan di Folder')->assertSee('Buka')->assertSee('Unduh');
+        $this->get(route('arsip-dokumen.surat.preview', [$surat, 'asli']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->post(route('arsip-dokumen.surat.store', [$surat, 'asli']), ['folder_id' => $folder->id])->assertSessionHasNoErrors();
+        $document = StoredDocument::query()->where('is_surat_archive', true)->firstOrFail();
+        $this->get(route('arsip-dokumen.index', ['folder_id' => $folder->id]))->assertSee('awal.pdf');
+        $this->get(route('arsip-dokumen.documents.download', $document))->assertDownload('awal.pdf');
+        $this->actingAs($other)->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+        $this->get(route('arsip-dokumen.documents.preview', $document))->assertNotFound();
+        $this->delete(route('arsip-dokumen.documents.destroy', $document))->assertNotFound();
+        $this->post(route('arsip-dokumen.surat.store', [$surat, 'asli']), ['folder_id' => $folder->id])->assertNotFound();
+        $this->actingAs($staff)->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+
+        $this->actingAs($creator)->post(route('cabor.surat.submit', $surat))->assertSessionHasNoErrors();
+        $this->actingAs($staff)->get(route('arsip-dokumen.documents.download', $document))->assertDownload('awal.pdf');
+        $this->actingAs($ketua)->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+        $this->actingAs($staff)->post(route('staff.surat.teruskan', $surat), [])->assertSessionHasNoErrors();
+        $this->actingAs($ketua)->get(route('arsip-dokumen.documents.download', $document))->assertDownload('awal.pdf');
+    }
+
+    public function test_archived_snapshot_survives_original_replacement_and_deletion(): void
+    {
+        $cabor = $this->cabor('Arsip Salinan');
+        $creator = $this->userWithRole('admin_cabor', $cabor);
+        $other = $this->userWithRole('admin_cabor', $this->cabor('Arsip Salinan Lain'));
+        $staff = $this->userWithRole('staff_koni');
+        $folder = DocumentFolder::create(['name' => 'Salinan', 'created_by' => $creator->id]);
+        $data = ['perihal' => 'Salinan tetap', 'jenis_surat' => 'lpj', 'tanggal_surat' => now()->toDateString()];
+        $this->actingAs($creator)->post(route('cabor.surat.store'), $data + [
+            'file' => UploadedFile::fake()->createWithContent('awal.pdf', "%PDF-1.4\n%%EOF"),
+        ])->assertSessionHasNoErrors();
+        $surat = Surat::query()->where('perihal', $data['perihal'])->firstOrFail();
+        $this->post(route('arsip-dokumen.surat.store', [$surat, 'asli']), ['folder_id' => $folder->id])->assertSessionHasNoErrors();
+        $document = StoredDocument::query()->where('is_surat_archive', true)->firstOrFail();
+        $surat->update(['status' => Surat::STATUS_REVISI]);
+        $this->actingAs($staff)->get(route('arsip-dokumen.documents.download', $document))->assertDownload('awal.pdf');
+        $this->actingAs($creator);
+        $this->put(route('cabor.surat.update', $surat), $data + [
+            'file' => UploadedFile::fake()->createWithContent('baru.pdf', "%PDF-1.5\n%%EOF"),
+        ])->assertSessionHasNoErrors();
+        $this->delete(route('cabor.surat.destroy', $surat))->assertSessionHasNoErrors();
+        $this->assertSame("%PDF-1.4\n%%EOF", Storage::disk('local')->get($document->file_path));
+        $this->get(route('arsip-dokumen.documents.download', $document))->assertDownload('awal.pdf');
+        $this->actingAs($other)->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+        $this->actingAs($staff)->get(route('arsip-dokumen.documents.download', $document))->assertNotFound();
+    }
+
     public function test_staff_can_create_a_linked_reply_and_cannot_review_their_own_submission(): void
     {
+        ProfilKoni::current()->update(['letter_editor_enabled' => true]);
         $cabor = $this->cabor('Cabor Balasan Uji');
         $adminCabor = $this->userWithRole('admin_cabor', $cabor);
         $staff = $this->userWithRole('staff_koni');

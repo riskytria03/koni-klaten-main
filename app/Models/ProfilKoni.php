@@ -27,8 +27,14 @@ class ProfilKoni extends Model
         'facebook',
         'youtube',
         'logo_path',
+        'letter_editor_enabled',
         'updated_by',
     ];
+
+    protected function casts(): array
+    {
+        return ['letter_editor_enabled' => 'boolean'];
+    }
 
     public function updater(): BelongsTo
     {

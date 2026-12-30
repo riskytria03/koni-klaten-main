@@ -111,13 +111,13 @@
                     <h3 class="text-sm font-black text-gray-900">Dokumen</h3>
                     <div class="mt-3 flex flex-wrap gap-2">
                         @if ($surat->file_path)
-                            <a href="{{ route($routeBase.'.file', [$surat, 'asli']) }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-bold text-gray-700 hover:border-red-300 hover:text-red-700">Unduh surat asli · {{ $surat->file_original_name }}</a>
+                            @include('surat._file-actions', ['label' => 'Surat asli', 'name' => $surat->file_original_name ?: basename($surat->file_path), 'jenis' => 'asli', 'messageId' => null, 'downloadUrl' => route($routeBase.'.file', [$surat, 'asli'])])
                         @endif
                         @if ($surat->staff_attachment_path && ($prefix !== 'cabor' || in_array($surat->status, ['revisi', 'diterima', 'ditolak'], true)))
-                            <a href="{{ route($routeBase.'.file', [$surat, 'staff']) }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-bold text-gray-700 hover:border-red-300 hover:text-red-700">Lampiran Staff · {{ $surat->staff_attachment_original_name }}</a>
+                            @include('surat._file-actions', ['label' => 'Lampiran Staff', 'name' => $surat->staff_attachment_original_name ?: basename($surat->staff_attachment_path), 'jenis' => 'staff', 'messageId' => null, 'downloadUrl' => route($routeBase.'.file', [$surat, 'staff'])])
                         @endif
                         @if ($surat->admin_response_path && ($prefix !== 'cabor' || in_array($surat->status, ['revisi', 'diterima', 'ditolak'], true)))
-                            <a href="{{ route($routeBase.'.file', [$surat, 'balasan']) }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-bold text-gray-700 hover:border-red-300 hover:text-red-700">Dokumen balasan pimpinan · {{ $surat->admin_response_original_name }}</a>
+                            @include('surat._file-actions', ['label' => 'Dokumen balasan pimpinan', 'name' => $surat->admin_response_original_name ?: basename($surat->admin_response_path), 'jenis' => 'balasan', 'messageId' => null, 'downloadUrl' => route($routeBase.'.file', [$surat, 'balasan'])])
                         @endif
                     </div>
                 </div>
@@ -183,9 +183,9 @@
                                 <p class="mt-3 whitespace-pre-line text-sm leading-6 text-gray-700">{{ $message->body }}</p>
                             @endif
                             @if ($message->attachment_path)
-                                <a href="{{ route($routeBase.'.pesan.file', [$surat, $message]) }}" class="mt-3 inline-flex max-w-full items-center gap-2 break-all rounded-lg border border-white/80 bg-white px-3 py-2 text-xs font-bold text-gray-700 hover:text-red-700">
-                                    Unduh lampiran · {{ $message->attachment_original_name ?: 'Dokumen balasan' }}
-                                </a>
+                                <div class="mt-3">
+                                    @include('surat._file-actions', ['label' => 'Lampiran pesan', 'name' => $message->attachment_original_name ?: basename($message->attachment_path), 'jenis' => 'pesan', 'messageId' => $message->id, 'downloadUrl' => route($routeBase.'.pesan.file', [$surat, $message])])
+                                </div>
                             @endif
                         </div>
                     @empty

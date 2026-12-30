@@ -40,6 +40,7 @@ class ProfilKoniController extends Controller
             'youtube' => ['nullable', 'url:http,https', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
             'remove_logo' => ['nullable', 'boolean'],
+            'letter_editor_enabled' => ['sometimes', 'boolean'],
         ]);
 
         $profil = ProfilKoni::current();
