@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends('layouts.cabor')
 
 @section('title', 'Jadwal Latihan')
 @section('heading', 'Jadwal Latihan')

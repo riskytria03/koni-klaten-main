@@ -130,6 +130,39 @@ class LeadershipRolesTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_work_schedule_menu_is_only_visible_to_the_chair(): void
+    {
+        $admin = $this->userWithRole('admin_koni');
+        $chair = $this->userWithRole('ketua_koni');
+        $scheduleUrl = route('admin.absensi.jadwal-kerja');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin-koni'))
+            ->assertOk()
+            ->assertDontSee($scheduleUrl);
+
+        $this->actingAs($admin)->get($scheduleUrl)->assertForbidden();
+
+        $this->actingAs($chair)
+            ->get(route('dashboard.ketua-koni'))
+            ->assertOk()
+            ->assertSee($scheduleUrl);
+
+        $this->actingAs($chair)->get($scheduleUrl)->assertOk();
+    }
+
+    public function test_cabor_training_schedule_shows_cabor_navigation(): void
+    {
+        $cabor = $this->cabor('Renang Jadwal');
+        $admin = $this->userWithRole('admin_cabor', $cabor->id);
+
+        $this->actingAs($admin)
+            ->get(route('cabor.absensi.jadwal-latihan'))
+            ->assertOk()
+            ->assertSee(route('dashboard.admin-cabor'))
+            ->assertDontSee(route('admin.pengguna.index'));
+    }
+
     public function test_secretary_can_view_organization_data_and_manage_letter_templates_only(): void
     {
         $secretary = $this->userWithRole('sekretaris_koni');

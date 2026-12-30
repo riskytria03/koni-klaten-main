@@ -1,4 +1,8 @@
-@extends('layouts.admin')
+@extends(match ($routePrefix) {
+    'staff' => 'layouts.staff',
+    'cabor' => 'layouts.cabor',
+    default => 'layouts.admin',
+})
 
 @section('title', 'Detail Atlet')
 @section('heading', 'Detail Atlet')

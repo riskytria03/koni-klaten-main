@@ -179,6 +179,8 @@ class AtletControllerTest extends TestCase
             ->get(route('staff.atlet.show', $atlet))
             ->assertOk()
             ->assertSeeText('Atlet Milik Staff')
+            ->assertSee(route('dashboard.staff-koni'))
+            ->assertDontSee(route('admin.pengguna.index'))
             ->assertSee(route('staff.atlet.document', [
                 'atlet' => $atlet,
                 'field' => $field,
@@ -222,6 +224,8 @@ class AtletControllerTest extends TestCase
             ->get(route('cabor.atlet.show', $ownedAtlet))
             ->assertOk()
             ->assertSeeText('Atlet Cabor A')
+            ->assertSee(route('dashboard.admin-cabor'))
+            ->assertDontSee(route('admin.pengguna.index'))
             ->assertSee(route('cabor.atlet.document', [
                 'atlet' => $ownedAtlet,
                 'field' => $field,
