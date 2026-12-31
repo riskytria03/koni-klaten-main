@@ -200,7 +200,7 @@ class PublicPortalController extends Controller
                 'periode_selesai',
             ]);
 
-        // Hanya prestasi yang sudah diverifikasi Admin Cabor yang dipublikasikan.
+        // Hanya prestasi yang sudah diverifikasi oleh pihak KONI yang dipublikasikan.
         $prestasis = $cabangOlahraga->prestasis()
             ->where('status', 'terverifikasi')
             ->with(['atlet:id,nama_lengkap', 'pelatih:id,nama_lengkap'])

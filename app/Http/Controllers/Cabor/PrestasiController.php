@@ -51,27 +51,42 @@ class PrestasiController extends Controller
             ->where('cabang_olahraga_id', $caborId)
             ->findOrFail($prestasi->id);
 
-        abort_unless($owned->status === 'menunggu_verifikasi', 403, 'Prestasi ini sudah diproses.');
+        return $this->processReview($request, $owned, 'cabor.prestasi.index');
+    }
+
+    public function reviewByKoni(Request $request, Prestasi $prestasi): RedirectResponse
+    {
+        abort_unless(
+            $request->user()->hasAnyRole(['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni']),
+            403,
+        );
+
+        return $this->processReview($request, $prestasi, 'admin.prestasi.index');
+    }
+
+    private function processReview(Request $request, Prestasi $prestasi, string $redirectRoute): RedirectResponse
+    {
+        abort_unless($prestasi->status === 'menunggu_verifikasi', 403, 'Prestasi ini sudah diproses.');
 
         $data = $request->validate([
             'status' => ['required', Rule::in(['terverifikasi', 'perlu_revisi', 'ditolak'])],
             'catatan_verifikasi' => ['required_if:status,perlu_revisi,ditolak', 'nullable', 'string', 'max:2000'],
         ]);
 
-        $owned->update([
+        $prestasi->update([
             'status' => $data['status'],
             'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
             'verified_by' => $request->user()->id,
             'verified_at' => now(),
         ]);
 
-        $owned->loadMissing(['atlet.user', 'pelatih.user']);
-        $owner = $owned->atlet?->user ?? $owned->pelatih?->user;
-        $ownerPrefix = $owned->atlet ? 'atlet' : 'pelatih';
+        $prestasi->loadMissing(['atlet.user', 'pelatih.user']);
+        $owner = $prestasi->atlet?->user ?? $prestasi->pelatih?->user;
+        $ownerPrefix = $prestasi->atlet ? 'atlet' : 'pelatih';
         $notification = match ($data['status']) {
-            'terverifikasi' => ['Prestasi terverifikasi', 'Prestasi "'.$owned->nama_kejuaraan.'" telah diverifikasi dan ditampilkan di website publik.'],
-            'perlu_revisi' => ['Prestasi perlu revisi', 'Prestasi "'.$owned->nama_kejuaraan.'" perlu diperbaiki. Catatan: '.($data['catatan_verifikasi'] ?? '-')],
-            default => ['Prestasi ditolak', 'Prestasi "'.$owned->nama_kejuaraan.'" ditolak. Alasan: '.($data['catatan_verifikasi'] ?? '-')],
+            'terverifikasi' => ['Prestasi terverifikasi', 'Prestasi "'.$prestasi->nama_kejuaraan.'" telah diverifikasi dan ditampilkan di website publik.'],
+            'perlu_revisi' => ['Prestasi perlu revisi', 'Prestasi "'.$prestasi->nama_kejuaraan.'" perlu diperbaiki. Catatan: '.($data['catatan_verifikasi'] ?? '-')],
+            default => ['Prestasi ditolak', 'Prestasi "'.$prestasi->nama_kejuaraan.'" ditolak. Alasan: '.($data['catatan_verifikasi'] ?? '-')],
         };
         WorkflowNotifier::toUser(
             $owner,
@@ -87,7 +102,7 @@ class PrestasiController extends Controller
             default => 'Prestasi ditolak. Alasan penolakan dikirim kepada pemilik prestasi dan data tidak ditampilkan di website publik.',
         };
 
-        return redirect()->route('cabor.prestasi.index')->with('success', $message);
+        return redirect()->route($redirectRoute)->with('success', $message);
     }
 
     public function download(Request $request, Prestasi $prestasi): StreamedResponse

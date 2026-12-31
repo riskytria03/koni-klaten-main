@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends($layout)
 @section('title', 'Monitoring Prestasi')
 @section('heading', 'Monitoring Prestasi')
 @section('content')
@@ -6,8 +6,15 @@
     <section class="rounded-2xl bg-gradient-to-r from-[#171717] to-[#4A171B] p-6 text-white">
         <p class="text-xs font-bold tracking-[0.2em] text-yellow-300">PEMANTAUAN PRESTASI ORGANISASI</p>
         <h2 class="mt-2 text-2xl font-black">Seluruh prestasi atlet dan pelatih</h2>
-        <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-200">Admin KONI dapat memantau pengajuan dari seluruh cabang olahraga. Verifikasi dan keputusan publikasi tetap dilakukan oleh Admin Cabor sesuai kewenangannya.</p>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-200">Admin Master, Staff, Ketua, dan Sekretaris KONI dapat meninjau serta memverifikasi pengajuan prestasi dari seluruh cabang olahraga.</p>
     </section>
+    @if(session('success'))<div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">{{ session('success') }}</div>@endif
+    @if($errors->any())
+        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <p class="font-bold">Prestasi belum dapat diproses:</p>
+            <ul class="mt-2 list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
 
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         @foreach ([['Semua prestasi', $stats['total']], ['Menunggu verifikasi', $stats['menunggu']], ['Terverifikasi', $stats['terverifikasi']], ['Perlu revisi', $stats['perlu_revisi']], ['Ditolak', $stats['ditolak']]] as [$label, $value])
@@ -30,7 +37,16 @@
                     <span class="rounded-full px-3 py-1 text-xs font-bold {{ $item->status === 'terverifikasi' ? 'bg-green-100 text-green-800' : ($item->status === 'menunggu_verifikasi' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700') }}">{{ str_replace('_', ' ', ucfirst($item->status)) }}</span>
                 </div>
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3"><p class="text-sm font-semibold text-gray-700">{{ $item->hasil }} @if($item->jenis_medali) · Medali {{ ucfirst($item->jenis_medali) }} @endif</p><div class="flex flex-wrap items-center gap-3"><span class="text-xs text-gray-500">{{ $item->verifier?->name ? 'Diverifikasi oleh '.$item->verifier->name : 'Belum diverifikasi' }}</span><a href="{{ route('admin.prestasi.bukti', $item) }}" class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50">Unduh bukti</a></div></div>
-                @if($item->catatan_verifikasi)<p class="mt-3 rounded-lg bg-gray-50 p-3 text-xs leading-5 text-gray-600"><strong>Catatan verifikasi:</strong> {{ $item->catatan_verifikasi }}</p>@endif
+                @if($item->status === 'menunggu_verifikasi')
+                    <form method="POST" action="{{ route('admin.prestasi.review', $item) }}" class="mt-5 grid gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2">
+                        @csrf
+                        <div class="sm:col-span-2"><label for="catatan-{{ $item->id }}" class="mb-1 block text-xs font-bold">Catatan (wajib untuk revisi atau penolakan)</label><textarea id="catatan-{{ $item->id }}" name="catatan_verifikasi" rows="2" maxlength="2000" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tuliskan alasan atau dokumen yang perlu diperbaiki"></textarea></div>
+                        <button name="status" value="terverifikasi" class="rounded-lg bg-green-700 px-4 py-3 text-xs font-bold text-white">Verifikasi & Publikasikan</button>
+                        <div class="flex flex-wrap gap-2"><button name="status" value="perlu_revisi" class="rounded-lg bg-amber-500 px-4 py-3 text-xs font-bold text-white">Minta Revisi</button><button name="status" value="ditolak" class="rounded-lg border border-red-200 px-4 py-3 text-xs font-bold text-red-700">Tolak</button></div>
+                    </form>
+                @elseif($item->catatan_verifikasi)
+                    <p class="mt-3 rounded-lg bg-gray-50 p-3 text-xs leading-5 text-gray-600"><strong>Catatan verifikasi:</strong> {{ $item->catatan_verifikasi }}</p>
+                @endif
             </article>
         @empty
             <div class="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">Belum ada data prestasi yang sesuai dengan filter.</div>

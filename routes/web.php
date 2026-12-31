@@ -236,6 +236,15 @@ Route::middleware('auth')->group(function () {
 
 });
 
+Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('prestasi', [PrestasiMonitoringController::class, 'index'])->name('prestasi.index');
+        Route::post('prestasi/{prestasi}/review', [CaborPrestasiController::class, 'reviewByKoni'])->name('prestasi.review');
+        Route::get('prestasi/{prestasi}/bukti', [PrestasiMonitoringController::class, 'download'])->name('prestasi.bukti');
+    });
+
 // Modul pengelolaan organisasi dapat diakses Admin dan Ketua KONI.
 // Manajemen akun dan pengaturan sistem tetap khusus Admin KONI.
 Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
@@ -253,9 +262,6 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
         Route::resource('struktur-organisasi', StrukturOrganisasiController::class)->except(['show']);
 
         Route::get('riwayat-aktivitas', [AuditLogController::class, 'index'])->name('audit.index');
-        Route::get('prestasi', [PrestasiMonitoringController::class, 'index'])->name('prestasi.index');
-        Route::get('prestasi/{prestasi}/bukti', [PrestasiMonitoringController::class, 'download'])->name('prestasi.bukti');
-
         Route::post('agenda/{agenda}/publish', [AgendaController::class, 'publish'])->name('agenda.publish');
         Route::post('agenda/{agenda}/revisi', [AgendaController::class, 'requestRevision'])->name('agenda.revisi');
         Route::resource('agenda', AgendaController::class)->except(['show']);

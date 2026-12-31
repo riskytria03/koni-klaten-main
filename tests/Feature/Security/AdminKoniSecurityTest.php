@@ -174,10 +174,6 @@ class AdminKoniSecurityTest extends TestCase
                 ->assertForbidden();
 
             $this->actingAs($user)
-                ->get(route('admin.prestasi.index'))
-                ->assertForbidden();
-
-            $this->actingAs($user)
                 ->get(route('admin.persuratan.index'))
                 ->assertForbidden();
 

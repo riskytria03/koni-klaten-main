@@ -5,6 +5,7 @@
         ['label' => 'Data Atlet', 'route' => 'sekretaris.atlet.index', 'active' => 'sekretaris.atlet.*'],
         ['label' => 'Data Pelatih', 'route' => 'sekretaris.pelatih.index', 'active' => 'sekretaris.pelatih.*'],
         ['label' => 'Struktur Organisasi', 'route' => 'sekretaris.pengurus.index', 'active' => 'sekretaris.pengurus.*'],
+        ['label' => 'Verifikasi Prestasi', 'route' => 'admin.prestasi.index', 'active' => 'admin.prestasi.*'],
         ['label' => 'Persuratan & Persetujuan', 'route' => 'sekretaris.surat.index', 'active' => 'sekretaris.surat.*'],
         ['label' => 'Arsip Dokumen', 'route' => 'arsip-dokumen.index', 'active' => 'arsip-dokumen.*'],
         ['label' => 'Template Surat', 'route' => 'sekretaris.templates.index', 'active' => 'sekretaris.templates.*'],

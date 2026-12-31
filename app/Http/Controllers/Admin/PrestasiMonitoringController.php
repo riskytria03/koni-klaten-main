@@ -66,7 +66,13 @@ class PrestasiMonitoringController extends Controller
 
         $cabors = CabangOlahraga::query()->orderBy('nama')->get(['id', 'nama']);
 
-        return view('admin.prestasi.index', compact('prestasis', 'stats', 'cabors', 'search', 'status', 'caborId'));
+        $layout = match (true) {
+            $request->user()->hasAnyRole(['admin_koni', 'ketua_koni']) => 'layouts.admin',
+            $request->user()->hasRole('sekretaris_koni') => 'layouts.sekretaris',
+            default => 'layouts.staff',
+        };
+
+        return view('admin.prestasi.index', compact('prestasis', 'stats', 'cabors', 'search', 'status', 'caborId', 'layout'));
     }
 
     public function download(Prestasi $prestasi): StreamedResponse

@@ -22,6 +22,8 @@ class AdminPrestasiMonitoringTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         Role::firstOrCreate(['name' => 'admin_koni', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'ketua_koni', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'sekretaris_koni', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'staff_koni', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'admin_cabor', 'guard_name' => 'web']);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
@@ -84,5 +86,49 @@ class AdminPrestasiMonitoringTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.prestasi.bukti', $prestasi))
             ->assertDownload('sertifikat.pdf');
+    }
+
+    public function test_koni_roles_can_review_pending_achievements(): void
+    {
+        $cabor = CabangOlahraga::query()->create(['nama' => 'Renang', 'status' => 'aktif']);
+
+        foreach (['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni'] as $role) {
+            $user = User::factory()->create(['is_active' => true]);
+            $user->assignRole($role);
+            $prestasi = $this->achievement($cabor, ['nama_kejuaraan' => 'Kejuaraan '.$role]);
+
+            $this->actingAs($user)
+                ->get(route('admin.prestasi.index'))
+                ->assertOk()
+                ->assertSee('Verifikasi & Publikasikan', false);
+
+            $this->actingAs($user)
+                ->post(route('admin.prestasi.review', $prestasi), ['status' => 'terverifikasi'])
+                ->assertRedirect(route('admin.prestasi.index'));
+
+            $this->assertDatabaseHas('prestasis', [
+                'id' => $prestasi->id,
+                'status' => 'terverifikasi',
+                'verified_by' => $user->id,
+            ]);
+        }
+    }
+
+    public function test_admin_cabor_cannot_use_koni_prestasi_review_route(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('admin_cabor');
+        $cabor = CabangOlahraga::query()->create(['nama' => 'Renang', 'status' => 'aktif']);
+        $prestasi = $this->achievement($cabor);
+
+        $this->actingAs($user)
+            ->post(route('admin.prestasi.review', $prestasi), ['status' => 'terverifikasi'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('prestasis', [
+            'id' => $prestasi->id,
+            'status' => 'menunggu_verifikasi',
+            'verified_by' => null,
+        ]);
     }
 }

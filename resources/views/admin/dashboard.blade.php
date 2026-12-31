@@ -31,7 +31,7 @@
                 ['label' => 'Atlet aktif', 'value' => $stats['atlet_aktif'], 'note' => 'Atlet terdaftar', 'color' => 'border-amber-500', 'route' => 'admin.atlet.index'],
                 ['label' => 'Pelatih aktif', 'value' => $stats['pelatih_aktif'], 'note' => 'Pelatih terdaftar', 'color' => 'border-blue-500', 'route' => 'admin.pelatih.index'],
                 ['label' => 'Akun pengguna', 'value' => $stats['pengguna'], 'note' => $stats['pengguna_aktif'].' akun aktif', 'color' => 'border-emerald-500', 'route' => 'admin.pengguna.index'],
-                ['label' => 'Prestasi terverifikasi', 'value' => $stats['prestasi_terverifikasi'], 'note' => 'Sudah disahkan Admin Cabor', 'color' => 'border-yellow-500', 'route' => 'admin.prestasi.index'],
+                ['label' => 'Prestasi terverifikasi', 'value' => $stats['prestasi_terverifikasi'], 'note' => 'Sudah diverifikasi KONI', 'color' => 'border-yellow-500', 'route' => 'admin.prestasi.index'],
                 ['label' => 'Agenda dipublikasikan', 'value' => $stats['agenda_terbit'], 'note' => 'Tampil di portal publik', 'color' => 'border-indigo-500', 'route' => 'admin.agenda.index'],
                 ['label' => 'Surat menunggu keputusan', 'value' => $stats['surat_menunggu_admin'], 'note' => 'Sudah diteruskan Staff', 'color' => 'border-orange-500', 'route' => 'admin.persuratan.index'],
                 ['label' => 'Konten dipublikasikan', 'value' => $stats['publikasi_terbit'], 'note' => 'Berita dan dokumentasi', 'color' => 'border-purple-500', 'route' => 'admin.publikasi.index'],
@@ -51,7 +51,7 @@
             <div class="mt-5 divide-y divide-gray-100">
                 @foreach ([
                     ['label' => 'Agenda diajukan Admin Cabor', 'value' => $queues['agenda_diajukan'], 'route' => 'admin.agenda.index'],
-                    ['label' => 'Prestasi menunggu verifikasi Admin Cabor', 'value' => $queues['prestasi_menunggu'], 'route' => 'admin.prestasi.index'],
+                    ['label' => 'Prestasi menunggu verifikasi', 'value' => $queues['prestasi_menunggu'], 'route' => 'admin.prestasi.index'],
                     ['label' => 'Surat menunggu keputusan pimpinan KONI', 'value' => $queues['surat_menunggu_admin'], 'route' => 'admin.persuratan.index'],
                     ['label' => 'Keputusan surat menunggu disampaikan Staff', 'value' => $queues['surat_perlu_disampaikan'], 'route' => 'admin.persuratan.index'],
                     ['label' => 'Konten masih berupa draft', 'value' => $queues['publikasi_draft'], 'route' => 'admin.publikasi.index'],
