@@ -293,7 +293,7 @@ Route::middleware(['auth', 'role:admin_koni|ketua_koni'])
         Route::get('persuratan/{surat}/pesan/{message}/file', [SuratController::class, 'downloadMessageAttachment'])
             ->whereNumber('message')->name('persuratan.pesan.file');
         Route::post('persuratan/{surat}/pesan', [SuratController::class, 'reply'])
-            ->middleware('role:ketua_koni')->name('persuratan.pesan.store');
+            ->middleware('role:admin_koni|ketua_koni')->name('persuratan.pesan.store');
 
         // Alias URL lama dipertahankan agar tautan yang sudah pernah digunakan tetap berfungsi.
         Route::get('surat', [SuratController::class, 'index'])->name('surat.index');

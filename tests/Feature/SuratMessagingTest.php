@@ -159,7 +159,7 @@ class SuratMessagingTest extends TestCase
             ->assertSeeText('surat-balasan.pdf');
     }
 
-    public function test_staff_can_send_disposition_to_multiple_selected_admins_and_exclude_atletes_and_master(): void
+    public function test_staff_can_send_disposition_to_multiple_selected_internal_recipients(): void
     {
         $cabor = $this->cabor('Voli Pesan Terpilih');
         $creator = $this->user('admin_cabor', $cabor);
@@ -176,7 +176,7 @@ class SuratMessagingTest extends TestCase
             ->assertOk()
             ->assertSeeText('Tujuan Admin')
             ->assertSeeText($chair->name)
-            ->assertDontSeeText($master->name)
+            ->assertSeeText($master->name)
             ->assertDontSeeText($athlete->name)
             ->assertDontSeeText($coach->name);
 
@@ -208,6 +208,37 @@ class SuratMessagingTest extends TestCase
             ->assertSeeText('Disposisi khusus untuk admin terpilih.');
         $this->actingAs($secondCaborAdmin)->get(route('messages.index'))->assertOk()
             ->assertSeeText('Disposisi khusus untuk admin terpilih.');
+    }
+
+    public function test_pengurus_can_select_any_recipient_but_admin_cabor_is_limited_to_staff(): void
+    {
+        $cabor = $this->cabor('Voli Tujuan Bebas');
+        $adminCabor = $this->user('admin_cabor', $cabor);
+        $pengurus = $this->user('pengurus', $cabor);
+        $staff = $this->user('staff_koni');
+        $chair = $this->user('ketua_koni');
+        $surat = $this->surat($cabor, $adminCabor, $staff);
+        $surat->update(['status' => Surat::STATUS_DITERIMA]);
+
+        $this->actingAs($adminCabor)->post(route('cabor.surat.pesan.store', $surat), [
+            'recipient_ids' => [$chair->id],
+            'body' => 'Admin Cabor tidak boleh ke Ketua.',
+        ])->assertSessionHasErrors('recipient_ids');
+
+        $this->actingAs($pengurus)->post(route('cabor.surat.pesan.store', $surat), [
+            'recipient_ids' => [$staff->id, $chair->id],
+            'body' => 'Pengurus memilih Staff dan Ketua.',
+        ])->assertRedirect(route('cabor.surat.show', $surat))->assertSessionHasNoErrors();
+
+        foreach ([$staff, $chair] as $recipient) {
+            $this->assertDatabaseHas('surat_messages', [
+                'surat_id' => $surat->id,
+                'sender_id' => $pengurus->id,
+                'recipient_id' => $recipient->id,
+                'sender_role' => 'pengurus',
+                'body' => 'Pengurus memilih Staff dan Ketua.',
+            ]);
+        }
     }
 
     public function test_cabor_cannot_read_or_download_messages_from_another_branch(): void
@@ -287,7 +318,7 @@ class SuratMessagingTest extends TestCase
         $this->get(route('arsip-dokumen.documents.download', $document))->assertDownload('keputusan.pdf');
     }
 
-    public function test_ketua_and_sekretaris_can_reply_without_changing_surat_decision_or_status_and_admin_master_cannot_reply(): void
+    public function test_ketua_sekretaris_and_admin_master_can_reply_without_changing_surat_decision_or_status(): void
     {
         $cabor = $this->cabor('Tenis Meja Pesan Pimpinan');
         $creator = $this->user('admin_cabor', $cabor);
@@ -341,13 +372,22 @@ class SuratMessagingTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.persuratan.pesan.store', $surat), [
-                'body' => 'Admin master tidak boleh mengirim balasan.',
+                'recipient_ids' => [$staff->id],
+                'body' => 'Catatan Admin Master untuk Staff.',
             ])
-            ->assertForbidden();
+            ->assertRedirect(route('admin.persuratan.show', $surat));
 
         $surat->refresh();
         $this->assertSame($originalStatus, $surat->status);
         $this->assertSame($originalDecision, $surat->keputusan_admin);
-        $this->assertSame(2, $surat->messages()->where('message_type', SuratMessage::TYPE_BALASAN)->count());
+        $this->assertDatabaseHas('surat_messages', [
+            'surat_id' => $surat->id,
+            'sender_id' => $admin->id,
+            'recipient_id' => $staff->id,
+            'sender_role' => 'admin_koni',
+            'message_type' => SuratMessage::TYPE_BALASAN,
+            'body' => 'Catatan Admin Master untuk Staff.',
+        ]);
+        $this->assertSame(3, $surat->messages()->where('message_type', SuratMessage::TYPE_BALASAN)->count());
     }
 }

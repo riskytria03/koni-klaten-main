@@ -27,9 +27,11 @@
         \App\Models\Surat::STATUS_DITERIMA,
         \App\Models\Surat::STATUS_DITOLAK,
     ], true);
-    $canLeadershipReply = auth()->user()->hasAnyRole(['ketua_koni', 'sekretaris_koni'])
+    $canLeadershipReply = auth()->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni'])
         && in_array($prefix, ['admin', 'sekretaris'], true);
-    $leadershipReplyRole = auth()->user()->hasRole('ketua_koni') ? 'Ketua KONI' : 'Sekretaris KONI';
+    $leadershipReplyRole = auth()->user()->hasRole('admin_koni')
+        ? 'Admin Master'
+        : (auth()->user()->hasRole('ketua_koni') ? 'Ketua KONI' : 'Sekretaris KONI');
     $canCreateReply = auth()->user()->hasAnyRole(['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus'])
         && $surat->jenis_surat !== 'balasan';
     $decisionRoute = $routeBase.'.keputusan';
@@ -223,6 +225,26 @@
                     <form method="POST" action="{{ route('cabor.surat.pesan.store', $surat) }}" enctype="multipart/form-data" class="mt-5 space-y-3 border-t border-gray-100 pt-5">
                         @csrf
                         <h4 class="font-black text-gray-900">Balas pesan Staff KONI</h4>
+                        <fieldset>
+                            <legend class="block text-sm font-bold text-gray-700">Tujuan penerima</legend>
+                            @if(auth()->user()->hasRole('pengurus'))
+                                <p class="mt-1 text-xs text-gray-500">Pengurus dapat memilih satu atau beberapa penerima dari semua akun aktif.</p>
+                            @else
+                                <p class="mt-1 text-xs text-gray-500">Pesan Admin Cabor akan dikirim ke Staff KONI.</p>
+                            @endif
+                            @if(auth()->user()->hasRole('pengurus'))
+                                <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                                    @forelse($letterAdminRecipients as $recipient)
+                                        <label class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700">
+                                            <input type="checkbox" name="recipient_ids[]" value="{{ $recipient->id }}">
+                                            {{ $recipient->name }} · {{ $recipient->cabangOlahraga?->nama ?? 'KONI' }}
+                                        </label>
+                                    @empty
+                                        <p class="text-sm text-gray-500">Tidak ada akun aktif sebagai penerima.</p>
+                                    @endforelse
+                                </div>
+                            @endif
+                        </fieldset>
                         <label for="cabor_message_body" class="block text-sm font-bold text-gray-700">Komentar / keterangan balasan</label>
                         <textarea id="cabor_message_body" name="body" rows="3" maxlength="3000" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis komentar atau keterangan balasan surat"></textarea>
                         <label for="cabor_message_attachment" class="block text-sm font-bold text-gray-700">Unggah surat balasan (opsional jika komentar diisi)</label>
@@ -236,6 +258,20 @@
                     <form method="POST" action="{{ route($routeBase.'.pesan.store', $surat) }}" enctype="multipart/form-data" class="mt-5 space-y-3 border-t border-gray-100 pt-5">
                         @csrf
                         <h4 class="font-black text-gray-900">Balas percakapan sebagai {{ $leadershipReplyRole }}</h4>
+                        <fieldset>
+                            <legend class="block text-sm font-bold text-gray-700">Tujuan penerima</legend>
+                            <p class="mt-1 text-xs text-gray-500">Pilih satu atau beberapa akun penerima. Kosongkan untuk menggunakan penerima umum surat.</p>
+                            <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                                @forelse($letterAdminRecipients as $recipient)
+                                    <label class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700">
+                                        <input type="checkbox" name="recipient_ids[]" value="{{ $recipient->id }}">
+                                        {{ $recipient->name }} · {{ $recipient->cabangOlahraga?->nama ?? 'KONI' }}
+                                    </label>
+                                @empty
+                                    <p class="text-sm text-gray-500">Tidak ada akun aktif sebagai penerima.</p>
+                                @endforelse
+                            </div>
+                        </fieldset>
                         <label for="leadership_message_body" class="block text-sm font-bold text-gray-700">Komentar / arahan</label>
                         <textarea id="leadership_message_body" name="body" rows="3" maxlength="3000" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tulis balasan atau arahan terkait surat ini"></textarea>
                         <label for="leadership_message_attachment" class="block text-sm font-bold text-gray-700">Lampiran (opsional)</label>

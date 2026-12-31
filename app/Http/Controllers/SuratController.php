@@ -254,17 +254,26 @@ class SuratController extends Controller
         });
         $surat->setRelation('messages', $visibleMessages->values());
         $activities = $surat->activities()->with('actor')->get();
-        $letterAdminRecipients = $prefix === 'staff'
-            ? User::query()
-                ->where('is_active', true)
-                ->whereKeyNot($request->user()->id)
-                ->whereHas('roles', fn (Builder $roles) => $roles
-                    ->whereIn('name', ['ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
-                    ->where('guard_name', 'web'))
-                ->with(['roles', 'cabangOlahraga'])
-                ->orderBy('name')
-                ->get()
-            : collect();
+        $letterRecipientQuery = User::query()
+            ->where('is_active', true)
+            ->whereKeyNot($request->user()->id)
+            ->with(['roles', 'cabangOlahraga'])
+            ->orderBy('name');
+
+        if ($prefix === 'cabor' && $request->user()->hasRole('admin_cabor')) {
+            $letterRecipientQuery->whereHas('roles', fn (Builder $roles) => $roles
+                ->where('name', 'staff_koni')
+                ->where('guard_name', 'web'));
+        } elseif ($prefix === 'cabor' && $request->user()->hasRole('pengurus')) {
+            $letterRecipientQuery->whereHas('roles', fn (Builder $roles) => $roles
+                ->whereIn('name', ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                ->where('guard_name', 'web'));
+        } else {
+            $letterRecipientQuery->whereHas('roles', fn (Builder $roles) => $roles
+                ->whereIn('name', ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                ->where('guard_name', 'web'));
+        }
+        $letterAdminRecipients = $letterRecipientQuery->get();
 
         // Keputusan pimpinan KONI tidak dibuka ke Admin Cabor sebelum Staff menyampaikan hasil.
         if ($prefix === 'cabor' && $surat->status === Surat::STATUS_MENUNGGU_PENYAMPAIAN) {
@@ -698,7 +707,7 @@ class SuratController extends Controller
                 ->whereKey($recipientIds)
                 ->whereKeyNot($request->user()->id)
                 ->whereHas('roles', fn (Builder $roles) => $roles
-                    ->whereIn('name', ['ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->whereIn('name', ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
                     ->where('guard_name', 'web'))
                 ->get();
             if ($recipients->count() !== count($recipientIds)) {
@@ -827,7 +836,7 @@ class SuratController extends Controller
                 ->whereKey($recipientIds)
                 ->whereKeyNot($request->user()->id)
                 ->whereHas('roles', fn (Builder $roles) => $roles
-                    ->whereIn('name', ['ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->whereIn('name', ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
                     ->where('guard_name', 'web'))
                 ->get();
             if ($recipients->count() !== count($recipientIds)) {
@@ -920,10 +929,10 @@ class SuratController extends Controller
         $isCabor = $prefix === 'cabor' && $user->isCaborManager();
         $isKetua = $prefix === 'admin' && $user->hasRole('ketua_koni');
         $isSekretaris = $prefix === 'sekretaris' && $user->hasRole('sekretaris_koni');
+        $isAdminMaster = $prefix === 'admin' && $user->hasRole('admin_koni');
+        $isStaff = $prefix === 'staff' && $user->hasRole('staff_koni');
 
-        // Route admin juga dapat diakses Admin Master untuk fungsi lain.
-        // Balasan percakapan secara eksplisit hanya boleh dilakukan Ketua.
-        abort_unless($isCabor || $isKetua || $isSekretaris, 403);
+        abort_unless($isCabor || $isKetua || $isSekretaris || $isAdminMaster || $isStaff, 403);
 
         $surat = $this->findScopedSurat($request, $surat);
         if ($isCabor) {
@@ -937,17 +946,59 @@ class SuratController extends Controller
         $validated = $request->validate([
             'body' => ['nullable', 'string', 'max:3000', 'required_without:attachment'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240', 'required_without:body'],
+            'recipient_ids' => ['nullable', 'array'],
+            'recipient_ids.*' => ['integer', 'distinct'],
         ]);
 
         $senderRole = $isCabor
             ? ($user->hasRole('pengurus') ? 'pengurus' : 'admin_cabor')
-            : ($isKetua ? 'ketua_koni' : 'sekretaris_koni');
+            : ($isKetua ? 'ketua_koni' : ($isSekretaris ? 'sekretaris_koni' : ($isAdminMaster ? 'admin_koni' : 'staff_koni')));
         $senderLabel = match ($senderRole) {
             'admin_cabor' => 'Admin Cabor',
             'pengurus' => 'Pengurus KONI',
             'ketua_koni' => 'Ketua KONI',
             'sekretaris_koni' => 'Sekretaris KONI',
+            'admin_koni' => 'Admin Master',
+            'staff_koni' => 'Staff KONI',
         };
+
+        $recipientIds = array_values(array_unique($validated['recipient_ids'] ?? []));
+        $recipients = collect();
+        if ($recipientIds !== []) {
+            $recipientQuery = User::query()
+                ->where('is_active', true)
+                ->whereKey($recipientIds)
+                ->whereKeyNot($user->id);
+
+            if ($isCabor && $user->hasRole('admin_cabor')) {
+                $recipientQuery->whereHas('roles', fn (Builder $roles) => $roles
+                    ->where('name', 'staff_koni')
+                    ->where('guard_name', 'web'));
+            } elseif (! $isCabor) {
+                $recipientQuery->whereHas('roles', fn (Builder $roles) => $roles
+                    ->whereIn('name', ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->where('guard_name', 'web'));
+            } else {
+                $recipientQuery->whereHas('roles', fn (Builder $roles) => $roles
+                    ->whereIn('name', ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->where('guard_name', 'web'));
+            }
+
+            $recipients = $recipientQuery->get();
+            if ($recipients->count() !== count($recipientIds)) {
+                throw ValidationException::withMessages([
+                    'recipient_ids' => 'Pilih penerima aktif yang tersedia.',
+                ]);
+            }
+        } elseif ($isCabor) {
+            $recipients = $user->hasRole('admin_cabor')
+                ? User::whereHas('roles', fn (Builder $roles) => $roles
+                    ->where('name', 'staff_koni')
+                    ->where('guard_name', 'web'))
+                    ->where('is_active', true)
+                    ->get()
+                : collect();
+        }
         $path = null;
         $originalName = null;
         if ($request->hasFile('attachment')) {
@@ -962,15 +1013,30 @@ class SuratController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($surat, $request, $body, $path, $originalName, $senderRole, $senderLabel): void {
-                $surat->messages()->create([
-                    'sender_id' => $request->user()->id,
-                    'sender_role' => $senderRole,
-                    'message_type' => SuratMessage::TYPE_BALASAN,
-                    'body' => $body !== '' ? $body : null,
-                    'attachment_path' => $path,
-                    'attachment_original_name' => $originalName,
-                ]);
+            DB::transaction(function () use ($surat, $request, $body, $path, $originalName, $senderRole, $senderLabel, $recipients): void {
+                if ($recipients->isEmpty()) {
+                    $surat->messages()->create([
+                        'sender_id' => $request->user()->id,
+                        'recipient_id' => null,
+                        'sender_role' => $senderRole,
+                        'message_type' => SuratMessage::TYPE_BALASAN,
+                        'body' => $body !== '' ? $body : null,
+                        'attachment_path' => $path,
+                        'attachment_original_name' => $originalName,
+                    ]);
+                } else {
+                    foreach ($recipients as $recipient) {
+                        $surat->messages()->create([
+                            'sender_id' => $request->user()->id,
+                            'recipient_id' => $recipient->id,
+                            'sender_role' => $senderRole,
+                            'message_type' => SuratMessage::TYPE_BALASAN,
+                            'body' => $body !== '' ? $body : null,
+                            'attachment_path' => $path,
+                            'attachment_original_name' => $originalName,
+                        ]);
+                    }
+                }
 
                 $this->recordActivity(
                     $surat,
@@ -994,7 +1060,18 @@ class SuratController extends Controller
         $staffNotificationUrl = route('staff.surat.show', $surat, false);
         $caborNotificationUrl = route('cabor.surat.show', $surat, false);
 
-        if ($isCabor) {
+        if ($recipients->isNotEmpty()) {
+            foreach ($recipients as $recipient) {
+                $detailRoute = $recipient->hasRole('staff_koni')
+                    ? $staffNotificationUrl
+                    : ($recipient->hasRole('admin_cabor') || $recipient->hasRole('pengurus')
+                        ? $caborNotificationUrl
+                        : ($recipient->hasRole('sekretaris_koni')
+                            ? route('sekretaris.surat.show', $surat, false)
+                            : route('admin.persuratan.show', $surat, false)));
+                WorkflowNotifier::toUser($recipient, $notificationTitle, $notificationBody, $detailRoute, 'persuratan', $user->id);
+            }
+        } elseif ($isCabor) {
             if ($surat->staff) {
                 WorkflowNotifier::toUser($surat->staff, $notificationTitle, $notificationBody, $staffNotificationUrl, 'persuratan', $user->id);
             } else {
@@ -1021,6 +1098,12 @@ class SuratController extends Controller
     ): StreamedResponse {
         $surat = $this->findScopedSurat($request, $surat);
         abort_unless((int) $message->surat_id === (int) $surat->id, 404);
+        abort_unless(
+            $message->recipient_id === null
+                || (int) $message->recipient_id === (int) $request->user()->id
+                || (int) $message->sender_id === (int) $request->user()->id,
+            404,
+        );
         abort_unless($message->attachment_path && Storage::disk('local')->exists($message->attachment_path), 404);
 
         return Storage::disk('local')->download(
