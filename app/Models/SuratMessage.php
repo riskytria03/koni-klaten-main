@@ -4,9 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SuratMessage extends Model
 {
+    use SoftDeletes;
+
     public const TYPE_DISPOSISI = 'disposisi';
 
     public const TYPE_BALASAN = 'balasan';
@@ -20,7 +23,17 @@ class SuratMessage extends Model
         'body',
         'attachment_path',
         'attachment_original_name',
+        'read_at',
+        'edited_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'read_at' => 'datetime',
+            'edited_at' => 'datetime',
+        ];
+    }
 
     public function surat(): BelongsTo
     {

@@ -237,6 +237,14 @@ Route::middleware('auth')->group(function () {
 
 });
 
+Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni|admin_cabor|pengurus'])
+    ->prefix('surat-pesan')
+    ->name('surat.pesan.')
+    ->group(function () {
+        Route::put('/{message}', [SuratController::class, 'updateMessage'])->whereNumber('message')->name('update');
+        Route::delete('/{message}', [SuratController::class, 'destroyMessage'])->whereNumber('message')->name('destroy');
+    });
+
 Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni|admin_cabor|pengurus|atlet|pelatih'])
     ->prefix('chat')
     ->name('chat.')

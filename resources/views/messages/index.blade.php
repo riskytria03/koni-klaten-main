@@ -39,6 +39,14 @@
                 @if($message->body)
                     <p class="mt-4 whitespace-pre-line text-sm leading-6 text-gray-700">{{ $message->body }}</p>
                 @endif
+                @if((int) $message->sender_id === (int) auth()->id())
+                    <p class="mt-2 text-right text-[11px] font-bold {{ $message->read_at ? 'text-blue-600' : 'text-gray-500' }}">
+                        {{ $message->read_at ? '✓✓ Dibaca '.$message->read_at->timezone(config('app.timezone'))->format('H:i') : '✓ Terkirim' }}
+                        @if($message->edited_at) · diedit @endif
+                    </p>
+                @elseif(!$message->read_at)
+                    <p class="mt-2 text-right text-[11px] font-bold text-[#E60012]">Belum dibaca</p>
+                @endif
 
                 <div class="mt-4 flex flex-wrap gap-2">
                     <a href="{{ route($routeBase.'.show', $message->surat) }}" class="inline-flex items-center rounded-lg bg-[#171717] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#E60012]">

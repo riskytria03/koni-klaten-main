@@ -54,6 +54,16 @@ class SuratMessageController extends Controller
         }
 
         $messages = $query->latest()->paginate(20)->withQueryString();
+        $unreadCount = SuratMessage::query()
+            ->whereNull('read_at')
+            ->where(function (Builder $recipientQuery) use ($user): void {
+                $recipientQuery->where('recipient_id', $user->id)
+                    ->orWhere(function (Builder $legacyQuery) use ($user): void {
+                        $legacyQuery->whereNull('recipient_id')
+                            ->where('sender_id', '!=', $user->id);
+                    });
+            })
+            ->count();
 
         $layout = match ($role) {
             'admin', 'ketua' => 'layouts.admin',
@@ -69,6 +79,6 @@ class SuratMessageController extends Controller
             'cabor' => 'cabor.surat',
         };
 
-        return view('messages.index', compact('messages', 'layout', 'routeBase', 'role'));
+        return view('messages.index', compact('messages', 'layout', 'routeBase', 'role', 'unreadCount'));
     }
 }

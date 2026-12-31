@@ -240,6 +240,20 @@ class SuratController extends Controller
         $surat = $this->findScopedSurat($request, $surat)
             ->load(['cabangOlahraga', 'creator', 'staff', 'decisionMaker', 'messages.sender']);
         $prefix = $this->routePrefix($request);
+
+        SuratMessage::query()
+            ->where('surat_id', $surat->id)
+            ->whereNull('read_at')
+            ->where(function (Builder $query) use ($request): void {
+                $query->where('recipient_id', $request->user()->id)
+                    ->orWhere(function (Builder $legacy) use ($request): void {
+                        $legacy->whereNull('recipient_id')
+                            ->where('sender_id', '!=', $request->user()->id);
+                    });
+            })
+            ->update(['read_at' => now()]);
+        $surat->load('messages.sender');
+
         $visibleMessages = $surat->messages->filter(function (SuratMessage $message) use ($request, $prefix): bool {
             if ($message->recipient_id === null) {
                 return true;
@@ -1110,6 +1124,54 @@ class SuratController extends Controller
             $message->attachment_path,
             $message->attachment_original_name ?: basename($message->attachment_path),
         );
+    }
+
+    public function updateMessage(Request $request, SuratMessage $message): RedirectResponse
+    {
+        abort_unless((int) $message->sender_id === (int) $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'max:3000'],
+        ]);
+        $body = trim($validated['body']);
+        if ($body === '') {
+            throw ValidationException::withMessages(['body' => 'Isi pesan tidak boleh kosong.']);
+        }
+
+        $message->update([
+            'body' => $body,
+            'edited_at' => now(),
+        ]);
+
+        return redirect()->to($this->suratMessageRedirectUrl($request, $message))
+            ->with('success', 'Pesan persuratan berhasil diedit.');
+    }
+
+    public function destroyMessage(Request $request, SuratMessage $message): RedirectResponse
+    {
+        abort_unless((int) $message->sender_id === (int) $request->user()->id, 403);
+        $message->delete();
+
+        return redirect()->to($this->suratMessageRedirectUrl($request, $message))
+            ->with('success', 'Pesan persuratan berhasil dihapus.');
+    }
+
+    private function suratMessageRedirectUrl(Request $request, SuratMessage $message): string
+    {
+        $user = $request->user();
+        $surat = $message->surat;
+
+        if ($user->hasRole('staff_koni')) {
+            return route('staff.surat.show', $surat);
+        }
+        if ($user->hasRole('sekretaris_koni')) {
+            return route('sekretaris.surat.show', $surat);
+        }
+        if ($user->hasRole('admin_koni') || $user->hasRole('ketua_koni')) {
+            return route('admin.persuratan.show', $surat);
+        }
+
+        return route('cabor.surat.show', $surat);
     }
 
     public function download(Request $request, Surat $surat, string $jenis): StreamedResponse

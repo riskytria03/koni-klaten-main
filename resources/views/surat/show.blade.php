@@ -189,6 +189,34 @@
                                     @include('surat._file-actions', ['label' => 'Lampiran pesan', 'name' => $message->attachment_original_name ?: basename($message->attachment_path), 'jenis' => 'pesan', 'messageId' => $message->id, 'downloadUrl' => route($routeBase.'.pesan.file', [$surat, $message])])
                                 </div>
                             @endif
+                            @if ((int) $message->sender_id === (int) auth()->id())
+                                <p class="mt-2 text-right text-[11px] font-bold {{ $message->read_at ? 'text-blue-600' : 'text-gray-500' }}">
+                                    @if($message->read_at)
+                                        ✓✓ Dibaca {{ $message->read_at->timezone(config('app.timezone'))->format('H:i') }}
+                                    @else
+                                        ✓ Terkirim
+                                    @endif
+                                    @if($message->edited_at)
+                                        · diedit
+                                    @endif
+                                </p>
+                                @if($message->body)
+                                    <details class="mt-2">
+                                        <summary class="cursor-pointer text-xs font-bold text-gray-600">Edit pesan</summary>
+                                        <form method="POST" action="{{ route('surat.pesan.update', $message) }}" class="mt-2 space-y-2">
+                                            @csrf
+                                            @method('PUT')
+                                            <textarea name="body" rows="3" maxlength="3000" required class="w-full rounded-lg border-gray-300 text-sm">{{ $message->body }}</textarea>
+                                            <button class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-700">Simpan edit</button>
+                                        </form>
+                                    </details>
+                                @endif
+                                <form method="POST" action="{{ route('surat.pesan.destroy', $message) }}" class="mt-2 text-right" onsubmit="return confirm('Hapus pesan persuratan ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="text-xs font-bold text-red-700">Hapus pesan</button>
+                                </form>
+                            @endif
                         </div>
                     @empty
                         <p class="rounded-xl border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">Belum ada pesan disposisi atau balasan untuk surat ini.</p>

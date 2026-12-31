@@ -318,6 +318,43 @@ class SuratMessagingTest extends TestCase
         $this->get(route('arsip-dokumen.documents.download', $document))->assertDownload('keputusan.pdf');
     }
 
+    public function test_surat_messages_support_unread_read_edit_and_delete(): void
+    {
+        $cabor = $this->cabor('Voli Status Pesan');
+        $creator = $this->user('admin_cabor', $cabor);
+        $staff = $this->user('staff_koni');
+        $chair = $this->user('ketua_koni');
+        $surat = $this->surat($cabor, $creator, $staff);
+        $message = $surat->messages()->create([
+            'sender_id' => $staff->id,
+            'recipient_id' => $chair->id,
+            'sender_role' => 'staff_koni',
+            'message_type' => SuratMessage::TYPE_DISPOSISI,
+            'body' => 'Pesan persuratan awal',
+        ]);
+
+        $this->assertNull($message->read_at);
+
+        $this->actingAs($chair)->get(route('admin.persuratan.show', $surat))
+            ->assertOk()
+            ->assertSeeText('Pesan persuratan awal');
+        $message->refresh();
+        $this->assertNotNull($message->read_at);
+
+        $this->actingAs($staff)->put(route('surat.pesan.update', $message), [
+            'body' => 'Pesan persuratan diedit',
+        ])->assertRedirect();
+        $message->refresh();
+        $this->assertSame('Pesan persuratan diedit', $message->body);
+        $this->assertNotNull($message->edited_at);
+
+        $this->actingAs($chair)->delete(route('surat.pesan.destroy', $message))
+            ->assertForbidden();
+        $this->actingAs($staff)->delete(route('surat.pesan.destroy', $message))
+            ->assertRedirect();
+        $this->assertSoftDeleted('surat_messages', ['id' => $message->id]);
+    }
+
     public function test_ketua_sekretaris_and_admin_master_can_reply_without_changing_surat_decision_or_status(): void
     {
         $cabor = $this->cabor('Tenis Meja Pesan Pimpinan');
