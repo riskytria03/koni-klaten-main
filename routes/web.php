@@ -237,12 +237,13 @@ Route::middleware('auth')->group(function () {
 
 });
 
-Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni|admin_cabor|pengurus'])
+Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni|admin_cabor|pengurus|atlet|pelatih'])
     ->prefix('chat')
     ->name('chat.')
     ->group(function () {
         Route::get('/', [ChatController::class, 'index'])->name('index');
         Route::post('/', [ChatController::class, 'store'])->name('store');
+        Route::post('/mode-atlet-pelatih', [ChatController::class, 'updateAthleteCoachMode'])->name('mode-athlete-coach');
         Route::get('/{message}/lampiran', [ChatController::class, 'download'])->whereNumber('message')->name('download');
     });
 

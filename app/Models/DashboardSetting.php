@@ -12,6 +12,7 @@ class DashboardSetting extends Model
         'dashboard_backdrops',
         'overlay_opacity',
         'background_position',
+        'chat_athlete_coach_enabled',
         'updated_by',
     ];
 
@@ -20,6 +21,7 @@ class DashboardSetting extends Model
         return [
             'dashboard_backdrops' => 'array',
             'overlay_opacity' => 'integer',
+            'chat_athlete_coach_enabled' => 'boolean',
         ];
     }
 

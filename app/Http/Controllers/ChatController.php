@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CabangOlahraga;
 use App\Models\ChatMessage;
+use App\Models\DashboardSetting;
 use App\Models\User;
 use App\Support\WorkflowNotifier;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +21,7 @@ use Throwable;
 
 class ChatController extends Controller
 {
-    private const ROLES = ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'];
+    private const ROLES = ['admin_koni', 'staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus', 'atlet', 'pelatih'];
 
     private function eligibleUsers(): Builder
     {
@@ -31,9 +32,27 @@ class ChatController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $isAdminMaster = $user->hasRole('admin_koni');
+        $isAthleteOrCoach = $user->hasAnyRole(['atlet', 'pelatih']);
+        $setting = DashboardSetting::current();
+        $athleteCoachChatEnabled = (bool) $setting->chat_athlete_coach_enabled;
+        abort_if($isAthleteOrCoach && ! $athleteCoachChatEnabled, 403, 'Mode chat Atlet dan Pelatih belum diaktifkan oleh Admin Master.');
+
         $canBroadcast = $user->hasAnyRole(['admin_koni', 'staff_koni']);
-        $contacts = $this->eligibleUsers()->whereKeyNot($user->id)
+        $contacts = $this->eligibleUsers()
+            ->when(! $isAdminMaster && ! $isAthleteOrCoach, fn (Builder $query) => $query->whereHas(
+                'roles',
+                fn (Builder $roles) => $roles->whereIn('name', ['staff_koni', 'ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])->where('guard_name', 'web')
+            ))
+            ->when($isAthleteOrCoach && $athleteCoachChatEnabled, fn (Builder $query) => $query)
+            ->whereKeyNot($user->id)
             ->with(['roles', 'cabangOlahraga'])->orderBy('name')->get();
+        $adminContacts = $contacts->filter(fn (User $contact): bool => $contact->hasAnyRole([
+            'ketua_koni',
+            'sekretaris_koni',
+            'admin_cabor',
+            'pengurus',
+        ]));
         $selectedId = $request->query('with');
         abort_unless($selectedId === null || (is_string($selectedId) && ctype_digit($selectedId)), 422);
         $contact = $selectedId === null ? null : $contacts->firstWhere('id', (int) $selectedId);
@@ -55,20 +74,64 @@ class ChatController extends Controller
             $user->isCaborManager() => 'layouts.cabor',
             $user->hasAnyRole(['admin_koni', 'ketua_koni']) => 'layouts.admin',
             $user->hasRole('sekretaris_koni') => 'layouts.sekretaris',
+            $user->hasRole('pelatih') => 'layouts.pelatih',
+            $user->hasRole('atlet') => 'layouts.atlet',
             default => 'layouts.staff',
         };
 
-        return view('messages.chat', compact('layout', 'contacts', 'contact', 'messages', 'cabors', 'canBroadcast'));
+        return view('messages.chat', compact(
+            'layout',
+            'contacts',
+            'adminContacts',
+            'contact',
+            'messages',
+            'cabors',
+            'canBroadcast',
+            'isAdminMaster',
+            'athleteCoachChatEnabled',
+        ));
+    }
+
+    public function updateAthleteCoachMode(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('admin_koni'), 403);
+
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        $setting = DashboardSetting::current();
+        $setting->update([
+            'chat_athlete_coach_enabled' => (bool) $validated['enabled'],
+            'updated_by' => $request->user()->id,
+        ]);
+
+        return redirect()->route('chat.index')->with(
+            'success',
+            $validated['enabled']
+                ? 'Mode chat Atlet dan Pelatih telah diaktifkan.'
+                : 'Mode chat Atlet dan Pelatih telah dinonaktifkan.',
+        );
     }
 
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $isAthleteOrCoach = $user->hasAnyRole(['atlet', 'pelatih']);
+        if ($isAthleteOrCoach) {
+            abort_unless(
+                (bool) DashboardSetting::current()->chat_athlete_coach_enabled,
+                403,
+                'Mode chat Atlet dan Pelatih belum diaktifkan oleh Admin Master.',
+            );
+        }
         $canBroadcast = $user->hasAnyRole(['admin_koni', 'staff_koni']);
         $data = $request->validate([
-            'mode' => ['required', Rule::in(['users', 'cabors', 'all_cabors'])],
+            'mode' => ['required', Rule::in(['users', 'admins', 'cabors', 'all_cabors'])],
             'user_ids' => ['nullable', 'array'],
             'user_ids.*' => ['integer', 'distinct'],
+            'admin_ids' => ['nullable', 'array'],
+            'admin_ids.*' => ['integer', 'distinct'],
             'cabor_ids' => ['nullable', 'array'],
             'cabor_ids.*' => ['integer', 'distinct'],
             'body' => ['nullable', 'string', 'max:3000', 'required_without:attachment'],
@@ -77,15 +140,34 @@ class ChatController extends Controller
 
         $mode = $data['mode'];
         $userIds = $data['user_ids'] ?? [];
+        $adminIds = $data['admin_ids'] ?? [];
         $caborIds = $data['cabor_ids'] ?? [];
-        if (! $canBroadcast && ($mode !== 'users' || count($userIds) !== 1)) {
+        if ($isAthleteOrCoach && ($mode !== 'users' || count($userIds) !== 1)) {
+            abort(403);
+        }
+        if (! $canBroadcast && ! $isAthleteOrCoach && ($mode !== 'users' || count($userIds) !== 1)) {
             abort(403);
         }
 
         if ($mode === 'users') {
             $recipients = $this->eligibleUsers()->whereKeyNot($user->id)->whereKey($userIds)->get();
+            if ($user->hasRole('staff_koni')) {
+                $recipients = $recipients->filter(fn (User $recipient): bool => ! $recipient->hasAnyRole(['atlet', 'pelatih']));
+            }
             if ($recipients->count() !== count($userIds) || $recipients->isEmpty()) {
                 throw ValidationException::withMessages(['user_ids' => 'Pilih akun penerima aktif yang tersedia.']);
+            }
+        } elseif ($mode === 'admins') {
+            $recipients = $this->eligibleUsers()->whereKeyNot($user->id)->whereKey($adminIds)
+                ->whereHas('roles', fn (Builder $roles) => $roles->whereIn('name', [
+                    'ketua_koni',
+                    'sekretaris_koni',
+                    'admin_cabor',
+                    'pengurus',
+                ])->where('guard_name', 'web'))
+                ->get();
+            if ($recipients->count() !== count($adminIds) || $recipients->isEmpty()) {
+                throw ValidationException::withMessages(['admin_ids' => 'Pilih satu atau beberapa akun admin aktif yang tersedia.']);
             }
         } else {
             if ($mode === 'cabors' && (count($caborIds) === 0 || CabangOlahraga::query()->whereKey($caborIds)->count() !== count($caborIds))) {

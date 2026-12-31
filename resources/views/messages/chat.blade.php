@@ -7,8 +7,30 @@
 @php
     $oldCaborIds = is_array(old('cabor_ids')) ? old('cabor_ids') : [];
     $oldUserIds = is_array(old('user_ids')) ? old('user_ids') : [];
+    $oldAdminIds = is_array(old('admin_ids')) ? old('admin_ids') : [];
 @endphp
 <div class="mx-auto max-w-6xl space-y-6">
+    @if($isAdminMaster)
+        <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm sm:p-5">
+            <form method="POST" action="{{ route('chat.mode-athlete-coach') }}" class="flex flex-wrap items-center justify-between gap-4">
+                @csrf
+                <div>
+                    <h3 class="font-black text-gray-900">Mode Chat Atlet dan Pelatih</h3>
+                    <p class="mt-1 text-sm text-gray-600">
+                        @if($athleteCoachChatEnabled)
+                            Mode aktif: Atlet dan Pelatih dapat membuka chat dan mengirim pesan ke semua akun.
+                        @else
+                            Mode nonaktif: Atlet dan Pelatih belum dapat membuka Chat Pribadi.
+                        @endif
+                    </p>
+                </div>
+                <input type="hidden" name="enabled" value="{{ $athleteCoachChatEnabled ? '0' : '1' }}">
+                <button class="rounded-lg {{ $athleteCoachChatEnabled ? 'bg-gray-800' : 'bg-red-600' }} px-4 py-2.5 text-sm font-bold text-white">
+                    {{ $athleteCoachChatEnabled ? 'Nonaktifkan Mode' : 'Aktifkan Mode' }}
+                </button>
+            </form>
+        </section>
+    @endif
     <section class="rounded-2xl bg-gradient-to-r from-[#171717] to-[#43151b] p-6 text-white">
         <h2 class="text-2xl font-black">Chat Pribadi</h2>
         <p class="mt-2 text-sm text-white/80">Kirim pesan atau dokumen kepada pengguna yang dipilih. Pesan persuratan resmi tetap tersedia secara terpisah.</p>
@@ -83,9 +105,21 @@
                     <select id="broadcast-mode" name="mode" class="w-full rounded-lg border-gray-300 text-sm">
                         <option value="all_cabors" @selected(old('mode') === 'all_cabors')>Semua Cabor</option>
                         <option value="cabors" @selected(old('mode') === 'cabors')>Cabor terpilih</option>
+                        <option value="admins" @selected(old('mode') === 'admins')>Admin terpilih</option>
                         <option value="users" @selected(old('mode') === 'users')>Akun terpilih</option>
                     </select>
                 </div>
+                <fieldset>
+                    <legend class="text-sm font-bold">Admin terpilih <span class="font-normal text-gray-500">(hanya untuk tujuan Admin terpilih)</span></legend>
+                    <p class="mt-1 text-xs text-gray-500">Daftar ini hanya menampilkan akun admin penerima. Admin Master, Atlet, dan Pelatih tidak ditampilkan.</p>
+                    <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                        @forelse($adminContacts as $admin)
+                            <label class="text-sm"><input type="checkbox" name="admin_ids[]" value="{{ $admin->id }}" @checked(in_array($admin->id, $oldAdminIds))> {{ $admin->name }} ({{ $admin->username }}) · {{ $admin->cabangOlahraga?->nama ?? 'KONI' }}</label>
+                        @empty
+                            <p class="text-sm text-gray-500">Tidak ada akun admin aktif.</p>
+                        @endforelse
+                    </div>
+                </fieldset>
                 <fieldset>
                     <legend class="text-sm font-bold">Cabor terpilih <span class="font-normal text-gray-500">(hanya untuk tujuan Cabor terpilih)</span></legend>
                     <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
