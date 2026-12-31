@@ -25,6 +25,12 @@ class SuratMessageController extends Controller
 
         $query = SuratMessage::query()
             ->with(['surat.cabangOlahraga', 'sender']);
+        if ($role !== 'staff') {
+            $query->where(function (Builder $recipientQuery) use ($user): void {
+                $recipientQuery->whereNull('recipient_id')
+                    ->orWhere('recipient_id', $user->id);
+            });
+        }
 
         if ($role === 'cabor') {
             $query->whereHas('surat', function (Builder $suratQuery) use ($user): void {

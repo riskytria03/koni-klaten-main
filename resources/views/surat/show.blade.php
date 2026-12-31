@@ -197,6 +197,20 @@
                     <form method="POST" action="{{ route('staff.surat.pesan.store', $surat) }}" enctype="multipart/form-data" class="mt-5 space-y-3 border-t border-gray-100 pt-5">
                         @csrf
                         <h4 class="font-black text-gray-900">Kirim pesan lanjutan ke pembuat surat</h4>
+                        <fieldset>
+                            <legend class="block text-sm font-bold text-gray-700">Tujuan Admin (opsional)</legend>
+                            <p class="mt-1 text-xs text-gray-500">Kosongkan untuk mengirim kepada pembuat surat seperti biasa. Pilih satu atau beberapa admin untuk tujuan khusus.</p>
+                            <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                                @forelse($letterAdminRecipients as $recipient)
+                                    <label class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700">
+                                        <input type="checkbox" name="recipient_ids[]" value="{{ $recipient->id }}">
+                                        {{ $recipient->name }} · {{ $recipient->cabangOlahraga?->nama ?? 'KONI' }}
+                                    </label>
+                                @empty
+                                    <p class="text-sm text-gray-500">Tidak ada admin aktif sebagai penerima.</p>
+                                @endforelse
+                            </div>
+                        </fieldset>
                         <label for="staff_message_body" class="block text-sm font-bold text-gray-700">Isi disposisi / pesan</label>
                         <textarea id="staff_message_body" name="body" rows="3" maxlength="3000" required class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tuliskan arahan atau keterangan untuk pembuat surat"></textarea>
                         <label for="staff_message_attachment" class="block text-sm font-bold text-gray-700">Lampiran (opsional)</label>
@@ -332,6 +346,20 @@
                     <p class="mt-2 text-sm text-gray-600">Staff meneruskan keputusan dan disposisi ini kepada pembuat surat. Pembuat surat dapat memberikan tindak lanjut atau membuat surat balasan tertaut.</p>
                     <form method="POST" action="{{ route('staff.surat.sampaikan', $surat) }}" enctype="multipart/form-data" class="mt-4 space-y-3" onsubmit="return confirm('Teruskan hasil keputusan dan disposisi ini kepada Admin Cabor?')">
                         @csrf
+                        <fieldset>
+                            <legend class="block text-sm font-bold text-gray-700">Tujuan Admin (opsional)</legend>
+                            <p class="mt-1 text-xs text-gray-500">Kosongkan untuk menyampaikan kepada pembuat surat seperti biasa.</p>
+                            <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto">
+                                @forelse($letterAdminRecipients as $recipient)
+                                    <label class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700">
+                                        <input type="checkbox" name="recipient_ids[]" value="{{ $recipient->id }}">
+                                        {{ $recipient->name }} · {{ $recipient->cabangOlahraga?->nama ?? 'KONI' }}
+                                    </label>
+                                @empty
+                                    <p class="text-sm text-gray-500">Tidak ada admin aktif sebagai penerima.</p>
+                                @endforelse
+                            </div>
+                        </fieldset>
                         <label for="catatan_disposisi" class="block text-sm font-bold text-gray-700">Catatan disposisi untuk pembuat surat (opsional)</label>
                         <textarea id="catatan_disposisi" name="catatan_disposisi" rows="3" maxlength="3000" class="w-full rounded-lg border-gray-300 text-sm" placeholder="Tambahkan arahan atau keterangan penyampaian hasil"></textarea>
                         <label for="lampiran_disposisi" class="block text-sm font-bold text-gray-700">Lampiran disposisi (opsional)</label>

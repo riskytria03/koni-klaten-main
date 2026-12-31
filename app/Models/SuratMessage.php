@@ -14,6 +14,7 @@ class SuratMessage extends Model
     protected $fillable = [
         'surat_id',
         'sender_id',
+        'recipient_id',
         'sender_role',
         'message_type',
         'body',
@@ -29,6 +30,11 @@ class SuratMessage extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sender_id');
+    }
+
+    public function recipient(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recipient_id');
     }
 
     public function senderRoleLabel(): string

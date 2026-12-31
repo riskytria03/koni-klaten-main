@@ -23,7 +23,7 @@ class SuratMessagingTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'atlet', 'pelatih'] as $role) {
+        foreach (['admin_koni', 'ketua_koni', 'sekretaris_koni', 'staff_koni', 'admin_cabor', 'pengurus', 'atlet', 'pelatih'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
 
@@ -157,6 +157,57 @@ class SuratMessagingTest extends TestCase
             ->assertOk()
             ->assertSeeText('Cabor sudah menerima disposisi dan melampirkan surat balasan.')
             ->assertSeeText('surat-balasan.pdf');
+    }
+
+    public function test_staff_can_send_disposition_to_multiple_selected_admins_and_exclude_atletes_and_master(): void
+    {
+        $cabor = $this->cabor('Voli Pesan Terpilih');
+        $creator = $this->user('admin_cabor', $cabor);
+        $staff = $this->user('staff_koni');
+        $chair = $this->user('ketua_koni');
+        $secretary = $this->user('sekretaris_koni');
+        $secondCaborAdmin = $this->user('pengurus', $cabor);
+        $master = $this->user('admin_koni');
+        $athlete = $this->user('atlet');
+        $coach = $this->user('pelatih');
+        $surat = $this->surat($cabor, $creator, $staff);
+
+        $this->actingAs($staff)->get(route('staff.surat.show', $surat))
+            ->assertOk()
+            ->assertSeeText('Tujuan Admin')
+            ->assertSeeText($chair->name)
+            ->assertDontSeeText($master->name)
+            ->assertDontSeeText($athlete->name)
+            ->assertDontSeeText($coach->name);
+
+        $this->actingAs($staff)->post(route('staff.surat.sampaikan', $surat), [
+            'recipient_ids' => [$chair->id, $secretary->id, $secondCaborAdmin->id],
+            'catatan_disposisi' => 'Disposisi khusus untuk admin terpilih.',
+        ])->assertRedirect(route('staff.surat.show', $surat))->assertSessionHasNoErrors();
+
+        foreach ([$chair, $secretary, $secondCaborAdmin] as $recipient) {
+            $this->assertDatabaseHas('surat_messages', [
+                'surat_id' => $surat->id,
+                'sender_id' => $staff->id,
+                'recipient_id' => $recipient->id,
+                'body' => 'Disposisi khusus untuk admin terpilih.',
+            ]);
+        }
+        $this->assertDatabaseMissing('surat_messages', [
+            'recipient_id' => $master->id,
+            'body' => 'Disposisi khusus untuk admin terpilih.',
+        ]);
+        $this->assertDatabaseMissing('surat_messages', [
+            'recipient_id' => $athlete->id,
+            'body' => 'Disposisi khusus untuk admin terpilih.',
+        ]);
+
+        $this->actingAs($master)->get(route('messages.index'))->assertOk()
+            ->assertDontSeeText('Disposisi khusus untuk admin terpilih.');
+        $this->actingAs($chair)->get(route('messages.index'))->assertOk()
+            ->assertSeeText('Disposisi khusus untuk admin terpilih.');
+        $this->actingAs($secondCaborAdmin)->get(route('messages.index'))->assertOk()
+            ->assertSeeText('Disposisi khusus untuk admin terpilih.');
     }
 
     public function test_cabor_cannot_read_or_download_messages_from_another_branch(): void

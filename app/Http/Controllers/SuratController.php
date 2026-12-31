@@ -8,6 +8,7 @@ use App\Models\StoredDocument;
 use App\Models\Surat;
 use App\Models\SuratActivity;
 use App\Models\SuratMessage;
+use App\Models\User;
 use App\Support\Letters\LetterContentSanitizer;
 use App\Support\WorkflowNotifier;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -238,7 +240,31 @@ class SuratController extends Controller
         $surat = $this->findScopedSurat($request, $surat)
             ->load(['cabangOlahraga', 'creator', 'staff', 'decisionMaker', 'messages.sender']);
         $prefix = $this->routePrefix($request);
+        $visibleMessages = $surat->messages->filter(function (SuratMessage $message) use ($request, $prefix): bool {
+            if ($message->recipient_id === null) {
+                return true;
+            }
+
+            if ($prefix === 'staff') {
+                return true;
+            }
+
+            return (int) $message->recipient_id === (int) $request->user()->id
+                || (int) $message->sender_id === (int) $request->user()->id;
+        });
+        $surat->setRelation('messages', $visibleMessages->values());
         $activities = $surat->activities()->with('actor')->get();
+        $letterAdminRecipients = $prefix === 'staff'
+            ? User::query()
+                ->where('is_active', true)
+                ->whereKeyNot($request->user()->id)
+                ->whereHas('roles', fn (Builder $roles) => $roles
+                    ->whereIn('name', ['ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->where('guard_name', 'web'))
+                ->with(['roles', 'cabangOlahraga'])
+                ->orderBy('name')
+                ->get()
+            : collect();
 
         // Keputusan pimpinan KONI tidak dibuka ke Admin Cabor sebelum Staff menyampaikan hasil.
         if ($prefix === 'cabor' && $surat->status === Surat::STATUS_MENUNGGU_PENYAMPAIAN) {
@@ -256,7 +282,7 @@ class SuratController extends Controller
 
         $folders = DocumentFolder::query()->orderBy('name')->get();
 
-        return view('surat.show', $this->viewData($request) + compact('surat', 'activities', 'prefix', 'safeBodyHtml', 'relatedReplies', 'folders'));
+        return view('surat.show', $this->viewData($request) + compact('surat', 'activities', 'prefix', 'safeBodyHtml', 'relatedReplies', 'folders', 'letterAdminRecipients'));
     }
 
     public function print(Request $request, Surat $surat): View
@@ -660,7 +686,27 @@ class SuratController extends Controller
         $validated = $request->validate([
             'catatan_disposisi' => ['nullable', 'string', 'max:3000'],
             'lampiran_disposisi' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
+            'recipient_ids' => ['nullable', 'array'],
+            'recipient_ids.*' => ['integer', 'distinct'],
         ]);
+
+        $recipientIds = array_values(array_unique($validated['recipient_ids'] ?? []));
+        $recipients = collect();
+        if ($recipientIds !== []) {
+            $recipients = User::query()
+                ->where('is_active', true)
+                ->whereKey($recipientIds)
+                ->whereKeyNot($request->user()->id)
+                ->whereHas('roles', fn (Builder $roles) => $roles
+                    ->whereIn('name', ['ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->where('guard_name', 'web'))
+                ->get();
+            if ($recipients->count() !== count($recipientIds)) {
+                throw ValidationException::withMessages([
+                    'recipient_ids' => 'Pilih penerima admin aktif yang tersedia.',
+                ]);
+            }
+        }
 
         $attachmentPath = null;
         $attachmentName = null;
@@ -680,21 +726,36 @@ class SuratController extends Controller
         $dispositionBody = trim((string) ($validated['catatan_disposisi'] ?? '')) ?: $defaultMessage;
 
         try {
-            DB::transaction(function () use ($surat, $request, $from, $finalStatus, $dispositionBody, $attachmentPath, $attachmentName): void {
+            DB::transaction(function () use ($surat, $request, $from, $finalStatus, $dispositionBody, $attachmentPath, $attachmentName, $recipients): void {
                 $surat->update([
                     'status' => $finalStatus,
                     'staff_id' => $request->user()->id,
                     'disampaikan_at' => now(),
                 ]);
 
-                $surat->messages()->create([
-                    'sender_id' => $request->user()->id,
-                    'sender_role' => 'staff_koni',
-                    'message_type' => SuratMessage::TYPE_DISPOSISI,
-                    'body' => $dispositionBody,
-                    'attachment_path' => $attachmentPath,
-                    'attachment_original_name' => $attachmentName,
-                ]);
+                if ($recipients->isEmpty()) {
+                    $surat->messages()->create([
+                        'sender_id' => $request->user()->id,
+                        'recipient_id' => null,
+                        'sender_role' => 'staff_koni',
+                        'message_type' => SuratMessage::TYPE_DISPOSISI,
+                        'body' => $dispositionBody,
+                        'attachment_path' => $attachmentPath,
+                        'attachment_original_name' => $attachmentName,
+                    ]);
+                } else {
+                    foreach ($recipients as $recipient) {
+                        $surat->messages()->create([
+                            'sender_id' => $request->user()->id,
+                            'recipient_id' => $recipient->id,
+                            'sender_role' => 'staff_koni',
+                            'message_type' => SuratMessage::TYPE_DISPOSISI,
+                            'body' => $dispositionBody,
+                            'attachment_path' => $attachmentPath,
+                            'attachment_original_name' => $attachmentName,
+                        ]);
+                    }
+                }
 
                 $this->recordActivity($surat, $request, 'hasil_disampaikan', $from, $finalStatus, $dispositionBody);
             });
@@ -706,15 +767,34 @@ class SuratController extends Controller
             throw $exception;
         }
 
-        $this->notifyLetterCreator(
-            $surat,
-            'Disposisi surat dari Staff KONI',
-            'Hasil keputusan untuk surat "'.$surat->perihal.'" sudah disampaikan. Buka detail surat untuk membaca disposisi dan memberikan balasan.',
-            $request->user()->id,
-            'persuratan',
-        );
+        if ($recipients->isEmpty()) {
+            $this->notifyLetterCreator(
+                $surat,
+                'Disposisi surat dari Staff KONI',
+                'Hasil keputusan untuk surat "'.$surat->perihal.'" sudah disampaikan. Buka detail surat untuk membaca disposisi dan memberikan balasan.',
+                $request->user()->id,
+                'persuratan',
+            );
+            $success = 'Hasil keputusan dan disposisi berhasil disampaikan kepada pembuat surat.';
+        } else {
+            foreach ($recipients as $recipient) {
+                $detailRoute = $recipient->hasRole('admin_cabor') || $recipient->hasRole('pengurus')
+                    ? 'cabor.surat.show'
+                    : ($recipient->hasRole('sekretaris_koni') ? 'sekretaris.surat.show' : 'admin.persuratan.show');
 
-        return redirect()->route('staff.surat.show', $surat)->with('success', 'Hasil keputusan dan disposisi berhasil disampaikan kepada pembuat surat.');
+                WorkflowNotifier::toUser(
+                    $recipient,
+                    'Disposisi surat dari Staff KONI',
+                    'Hasil keputusan untuk surat "'.$surat->perihal.'" sudah disampaikan.',
+                    route($detailRoute, $surat, false),
+                    'persuratan',
+                    $request->user()->id,
+                );
+            }
+            $success = 'Hasil keputusan dan disposisi berhasil disampaikan kepada '.$recipients->count().' admin penerima.';
+        }
+
+        return redirect()->route('staff.surat.show', $surat)->with('success', $success);
     }
 
     public function sendDisposition(Request $request, Surat $surat): RedirectResponse
@@ -730,11 +810,31 @@ class SuratController extends Controller
         $validated = $request->validate([
             'body' => ['required', 'string', 'max:3000'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
+            'recipient_ids' => ['nullable', 'array'],
+            'recipient_ids.*' => ['integer', 'distinct'],
         ]);
 
         $validated['body'] = trim($validated['body']);
         if ($validated['body'] === '') {
             return back()->withErrors(['body' => 'Isi pesan disposisi wajib diisi.'])->withInput();
+        }
+
+        $recipientIds = array_values(array_unique($validated['recipient_ids'] ?? []));
+        $recipients = collect();
+        if ($recipientIds !== []) {
+            $recipients = User::query()
+                ->where('is_active', true)
+                ->whereKey($recipientIds)
+                ->whereKeyNot($request->user()->id)
+                ->whereHas('roles', fn (Builder $roles) => $roles
+                    ->whereIn('name', ['ketua_koni', 'sekretaris_koni', 'admin_cabor', 'pengurus'])
+                    ->where('guard_name', 'web'))
+                ->get();
+            if ($recipients->count() !== count($recipientIds)) {
+                throw ValidationException::withMessages([
+                    'recipient_ids' => 'Pilih penerima admin aktif yang tersedia.',
+                ]);
+            }
         }
 
         $path = null;
@@ -746,15 +846,30 @@ class SuratController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($surat, $request, $validated, $path, $originalName): void {
-                $surat->messages()->create([
-                    'sender_id' => $request->user()->id,
-                    'sender_role' => 'staff_koni',
-                    'message_type' => SuratMessage::TYPE_DISPOSISI,
-                    'body' => $validated['body'],
-                    'attachment_path' => $path,
-                    'attachment_original_name' => $originalName,
-                ]);
+            DB::transaction(function () use ($surat, $request, $validated, $path, $originalName, $recipients): void {
+                if ($recipients->isEmpty()) {
+                    $surat->messages()->create([
+                        'sender_id' => $request->user()->id,
+                        'recipient_id' => null,
+                        'sender_role' => 'staff_koni',
+                        'message_type' => SuratMessage::TYPE_DISPOSISI,
+                        'body' => $validated['body'],
+                        'attachment_path' => $path,
+                        'attachment_original_name' => $originalName,
+                    ]);
+                } else {
+                    foreach ($recipients as $recipient) {
+                        $surat->messages()->create([
+                            'sender_id' => $request->user()->id,
+                            'recipient_id' => $recipient->id,
+                            'sender_role' => 'staff_koni',
+                            'message_type' => SuratMessage::TYPE_DISPOSISI,
+                            'body' => $validated['body'],
+                            'attachment_path' => $path,
+                            'attachment_original_name' => $originalName,
+                        ]);
+                    }
+                }
 
                 $this->recordActivity($surat, $request, 'disposisi_dikirim_ke_cabor', $surat->status, $surat->status, $validated['body']);
             });
@@ -766,15 +881,36 @@ class SuratController extends Controller
             throw $exception;
         }
 
-        $this->notifyLetterCreator(
-            $surat,
-            'Pesan baru dari Staff KONI',
-            'Staff KONI mengirim pesan untuk surat "'.$surat->perihal.'".',
-            $request->user()->id,
-            'persuratan',
-        );
+        if ($recipients->isEmpty()) {
+            $this->notifyLetterCreator(
+                $surat,
+                'Pesan baru dari Staff KONI',
+                'Staff KONI mengirim pesan untuk surat "'.$surat->perihal.'".',
+                $request->user()->id,
+                'persuratan',
+            );
+        } else {
+            foreach ($recipients as $recipient) {
+                $detailRoute = $recipient->hasRole('admin_cabor') || $recipient->hasRole('pengurus')
+                    ? 'cabor.surat.show'
+                    : ($recipient->hasRole('sekretaris_koni') ? 'sekretaris.surat.show' : 'admin.persuratan.show');
 
-        return redirect()->route('staff.surat.show', $surat)->with('success', 'Pesan disposisi berhasil dikirim kepada pembuat surat.');
+                WorkflowNotifier::toUser(
+                    $recipient,
+                    'Pesan baru dari Staff KONI',
+                    'Staff KONI mengirim pesan untuk surat "'.$surat->perihal.'".',
+                    route($detailRoute, $surat, false),
+                    'persuratan',
+                    $request->user()->id,
+                );
+            }
+        }
+
+        $success = $recipients->isEmpty()
+            ? 'Pesan disposisi berhasil dikirim kepada pembuat surat.'
+            : 'Pesan disposisi berhasil dikirim kepada '.$recipients->count().' admin penerima.';
+
+        return redirect()->route('staff.surat.show', $surat)->with('success', $success);
     }
 
     public function reply(Request $request, Surat $surat): RedirectResponse
