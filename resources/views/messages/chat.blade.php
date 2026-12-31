@@ -51,9 +51,12 @@
         <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
             <h3 class="font-black">Pilih penerima</h3>
             <p class="mt-1 text-xs text-gray-500">Pilih akun untuk memulai atau melanjutkan percakapan pribadi.</p>
-            <div class="mt-3 max-h-96 space-y-1 overflow-y-auto">
+            <label for="contact-search" class="mt-3 block text-xs font-bold text-gray-700">Cari nama atau username</label>
+            <input id="contact-search" type="search" autocomplete="off" placeholder="Contoh: admin_renang" class="mt-1 w-full rounded-lg border-gray-300 text-sm" data-chat-recipient-search="contact-search">
+            <p class="mt-2 hidden text-sm text-gray-500" data-chat-empty="contact-search">Penerima tidak ditemukan.</p>
+            <div class="mt-3 max-h-96 space-y-1 overflow-y-auto" data-chat-recipient-list="contact-search">
                 @forelse($contacts as $person)
-                    <a href="{{ route('chat.index', ['with' => $person->id]) }}" class="block rounded-lg px-3 py-2 text-sm {{ $contact?->id === $person->id ? 'bg-red-50 text-red-800' : 'hover:bg-gray-50' }}">
+                    <a href="{{ route('chat.index', ['with' => $person->id]) }}" data-chat-recipient="{{ mb_strtolower($person->name.' '.$person->username) }}" class="block rounded-lg px-3 py-2 text-sm {{ $contact?->id === $person->id ? 'bg-red-50 text-red-800' : 'hover:bg-gray-50' }}">
                         <span class="block font-bold">{{ $person->name }} ({{ $person->username }})</span>
                         <span class="block text-xs text-gray-500">{{ $person->cabangOlahraga?->nama ?? 'KONI' }} · {{ $person->roles->pluck('name')->map(fn ($role) => str_replace('_', ' ', $role))->join(', ') }}</span>
                         @if(($unreadBySender[$person->id] ?? 0) > 0)
@@ -145,9 +148,12 @@
                 <fieldset>
                     <legend class="text-sm font-bold">Admin terpilih <span class="font-normal text-gray-500">(hanya untuk tujuan Admin terpilih)</span></legend>
                     <p class="mt-1 text-xs text-gray-500">Daftar ini hanya menampilkan akun admin penerima. Admin Master, Atlet, dan Pelatih tidak ditampilkan.</p>
-                    <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                    <label for="admin-recipient-search" class="mt-2 block text-xs font-bold text-gray-700">Cari nama atau username Admin</label>
+                    <input id="admin-recipient-search" type="search" autocomplete="off" placeholder="Cari Admin" class="mt-1 w-full rounded-lg border-gray-300 text-sm" data-chat-recipient-search="admin-recipient-search">
+                    <p class="mt-2 hidden text-sm text-gray-500" data-chat-empty="admin-recipient-search">Admin tidak ditemukan.</p>
+                    <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2" data-chat-recipient-list="admin-recipient-search">
                         @forelse($adminContacts as $admin)
-                            <label class="text-sm"><input type="checkbox" name="admin_ids[]" value="{{ $admin->id }}" @checked(in_array($admin->id, $oldAdminIds))> {{ $admin->name }} ({{ $admin->username }}) · {{ $admin->cabangOlahraga?->nama ?? 'KONI' }}</label>
+                            <label class="text-sm" data-chat-recipient="{{ mb_strtolower($admin->name.' '.$admin->username) }}"><input type="checkbox" name="admin_ids[]" value="{{ $admin->id }}" @checked(in_array($admin->id, $oldAdminIds))> {{ $admin->name }} ({{ $admin->username }}) · {{ $admin->cabangOlahraga?->nama ?? 'KONI' }}</label>
                         @empty
                             <p class="text-sm text-gray-500">Tidak ada akun admin aktif.</p>
                         @endforelse
@@ -165,9 +171,12 @@
                 </fieldset>
                 <fieldset>
                     <legend class="text-sm font-bold">Akun terpilih <span class="font-normal text-gray-500">(hanya untuk tujuan akun terpilih)</span></legend>
-                    <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                    <label for="account-recipient-search" class="mt-2 block text-xs font-bold text-gray-700">Cari nama atau username akun</label>
+                    <input id="account-recipient-search" type="search" autocomplete="off" placeholder="Cari akun" class="mt-1 w-full rounded-lg border-gray-300 text-sm" data-chat-recipient-search="account-recipient-search">
+                    <p class="mt-2 hidden text-sm text-gray-500" data-chat-empty="account-recipient-search">Akun tidak ditemukan.</p>
+                    <div class="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2" data-chat-recipient-list="account-recipient-search">
                         @foreach($contacts as $person)
-                            <label class="text-sm"><input type="checkbox" name="user_ids[]" value="{{ $person->id }}" @checked(in_array($person->id, $oldUserIds))> {{ $person->name }} ({{ $person->username }}) · {{ $person->cabangOlahraga?->nama ?? 'KONI' }}</label>
+                            <label class="text-sm" data-chat-recipient="{{ mb_strtolower($person->name.' '.$person->username) }}"><input type="checkbox" name="user_ids[]" value="{{ $person->id }}" @checked(in_array($person->id, $oldUserIds))> {{ $person->name }} ({{ $person->username }}) · {{ $person->cabangOlahraga?->nama ?? 'KONI' }}</label>
                         @endforeach
                     </div>
                 </fieldset>
@@ -178,4 +187,34 @@
         </section>
     @endif
 </div>
+<script>
+        document.querySelectorAll('[data-chat-recipient-search]').forEach((input) => {
+            const key = input.dataset.chatRecipientSearch;
+            const list = document.querySelector(`[data-chat-recipient-list="${key}"]`);
+            const empty = document.querySelector(`[data-chat-empty="${key}"]`);
+            if (!list) {
+                return;
+            }
+
+            const filterRecipients = () => {
+                const query = input.value.trim().toLowerCase();
+                let visible = 0;
+
+                list.querySelectorAll('[data-chat-recipient]').forEach((recipient) => {
+                    const matches = query === '' || recipient.dataset.chatRecipient.includes(query);
+                    recipient.classList.toggle('hidden', !matches);
+                    if (matches) {
+                        visible++;
+                    }
+                });
+
+                if (empty) {
+                    empty.classList.toggle('hidden', visible > 0);
+                }
+            };
+
+            input.addEventListener('input', filterRecipients);
+            filterRecipients();
+        });
+</script>
 @endsection
