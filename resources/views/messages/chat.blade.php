@@ -56,6 +56,11 @@
                     <a href="{{ route('chat.index', ['with' => $person->id]) }}" class="block rounded-lg px-3 py-2 text-sm {{ $contact?->id === $person->id ? 'bg-red-50 text-red-800' : 'hover:bg-gray-50' }}">
                         <span class="block font-bold">{{ $person->name }} ({{ $person->username }})</span>
                         <span class="block text-xs text-gray-500">{{ $person->cabangOlahraga?->nama ?? 'KONI' }} · {{ $person->roles->pluck('name')->map(fn ($role) => str_replace('_', ' ', $role))->join(', ') }}</span>
+                        @if(($unreadBySender[$person->id] ?? 0) > 0)
+                            <span class="mt-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#E60012] px-1.5 py-0.5 text-[10px] font-black text-white">
+                                {{ $unreadBySender[$person->id] }} belum dibaca
+                            </span>
+                        @endif
                     </a>
                 @empty
                     <p class="py-3 text-sm text-gray-500">Belum ada akun penerima aktif.</p>
@@ -72,6 +77,34 @@
                             <p class="text-xs font-bold">{{ $message->sender_id === auth()->id() ? 'Anda' : $contact->name }} · {{ $message->created_at?->timezone(config('app.timezone'))->format('d M Y, H:i') }}</p>
                             @if($message->body)<p class="mt-2 whitespace-pre-line break-words">{{ $message->body }}</p>@endif
                             @if($message->attachment_path)<a href="{{ route('chat.download', $message) }}" class="mt-2 inline-block break-all font-bold text-red-700 underline">Unduh {{ $message->attachment_original_name }}</a>@endif
+                            @if($message->sender_id === auth()->id())
+                                <p class="mt-2 text-right text-[11px] font-bold {{ $message->read_at ? 'text-blue-600' : 'text-gray-500' }}">
+                                    @if($message->read_at)
+                                        ✓✓ Dibaca {{ $message->read_at->timezone(config('app.timezone'))->format('H:i') }}
+                                    @else
+                                        ✓ Terkirim
+                                    @endif
+                                    @if($message->edited_at)
+                                        · diedit
+                                    @endif
+                                </p>
+                                @if($message->body)
+                                    <details class="mt-2">
+                                        <summary class="cursor-pointer text-xs font-bold text-gray-600">Edit pesan</summary>
+                                        <form method="POST" action="{{ route('chat.update', $message) }}" class="mt-2 space-y-2">
+                                            @csrf
+                                            @method('PUT')
+                                            <textarea name="body" rows="3" maxlength="3000" required class="w-full rounded-lg border-gray-300 text-sm">{{ $message->body }}</textarea>
+                                            <button class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-700">Simpan edit</button>
+                                        </form>
+                                    </details>
+                                @endif
+                                <form method="POST" action="{{ route('chat.destroy', $message) }}" class="mt-2 text-right" onsubmit="return confirm('Hapus pesan ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="text-xs font-bold text-red-700">Hapus pesan</button>
+                                </form>
+                            @endif
                         </article>
                     @empty
                         <p class="text-sm text-gray-500">Belum ada pesan dalam percakapan ini.</p>

@@ -242,6 +242,42 @@ class ChatMessagingTest extends TestCase
         $this->assertDatabaseCount('chat_messages', 0);
     }
 
+    public function test_chat_supports_unread_badges_read_receipts_edit_and_delete(): void
+    {
+        $sender = $this->user('staff_koni');
+        $recipient = $this->user('admin_cabor', $this->cabor('Voli Chat'));
+
+        $this->actingAs($sender)->post(route('chat.store'), [
+            'mode' => 'users',
+            'user_ids' => [$recipient->id],
+            'body' => 'Pesan awal',
+        ])->assertSessionHasNoErrors();
+
+        $message = ChatMessage::query()->firstOrFail();
+        $this->assertNull($message->read_at);
+        $this->actingAs($recipient)->get(route('chat.index', ['with' => $sender->id]))
+            ->assertOk()
+            ->assertSeeText('Pesan awal');
+
+        $message->refresh();
+        $this->assertNotNull($message->read_at);
+
+        $this->actingAs($sender)->put(route('chat.update', $message), [
+            'body' => 'Pesan sudah diedit',
+        ])->assertRedirect(route('chat.index', ['with' => $recipient->id]));
+
+        $message->refresh();
+        $this->assertSame('Pesan sudah diedit', $message->body);
+        $this->assertNotNull($message->edited_at);
+
+        $this->actingAs($recipient)->delete(route('chat.destroy', $message))
+            ->assertForbidden();
+
+        $this->actingAs($sender)->delete(route('chat.destroy', $message))
+            ->assertRedirect(route('chat.index', ['with' => $recipient->id]));
+        $this->assertSoftDeleted('chat_messages', ['id' => $message->id]);
+    }
+
     public function test_chat_rejects_empty_content_and_unsupported_attachments(): void
     {
         Storage::fake('local');

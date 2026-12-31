@@ -244,6 +244,8 @@ Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_kon
         Route::get('/', [ChatController::class, 'index'])->name('index');
         Route::post('/', [ChatController::class, 'store'])->name('store');
         Route::post('/mode-atlet-pelatih', [ChatController::class, 'updateAthleteCoachMode'])->name('mode-athlete-coach');
+        Route::put('/{message}', [ChatController::class, 'update'])->whereNumber('message')->name('update');
+        Route::delete('/{message}', [ChatController::class, 'destroy'])->whereNumber('message')->name('destroy');
         Route::get('/{message}/lampiran', [ChatController::class, 'download'])->whereNumber('message')->name('download');
     });
 

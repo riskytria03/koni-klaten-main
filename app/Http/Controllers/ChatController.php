@@ -58,6 +58,22 @@ class ChatController extends Controller
         $contact = $selectedId === null ? null : $contacts->firstWhere('id', (int) $selectedId);
         abort_if($selectedId !== null && ! $contact, 404);
 
+        $unreadBySender = ChatMessage::query()
+            ->where('recipient_id', $user->id)
+            ->whereNull('read_at')
+            ->whereIn('sender_id', $contacts->pluck('id'))
+            ->selectRaw('sender_id, COUNT(*) as unread_count')
+            ->groupBy('sender_id')
+            ->pluck('unread_count', 'sender_id');
+
+        if ($contact) {
+            ChatMessage::query()
+                ->where('sender_id', $contact->id)
+                ->where('recipient_id', $user->id)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        }
+
         $messages = $contact ? ChatMessage::query()
             ->where(function (Builder $query) use ($user, $contact): void {
                 $query->where('sender_id', $user->id)->where('recipient_id', $contact->id);
@@ -89,6 +105,7 @@ class ChatController extends Controller
             'canBroadcast',
             'isAdminMaster',
             'athleteCoachChatEnabled',
+            'unreadBySender',
         ));
     }
 
@@ -236,5 +253,37 @@ class ChatController extends Controller
         abort_unless($message->attachment_path && Storage::disk('local')->exists($message->attachment_path), 404);
 
         return Storage::disk('local')->download($message->attachment_path, $message->attachment_original_name);
+    }
+
+    public function update(Request $request, ChatMessage $message): RedirectResponse
+    {
+        abort_unless((int) $message->sender_id === (int) $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'max:3000'],
+        ]);
+        $body = trim($validated['body']);
+        if ($body === '') {
+            throw ValidationException::withMessages(['body' => 'Isi pesan tidak boleh kosong.']);
+        }
+
+        $message->update([
+            'body' => $body,
+            'edited_at' => now(),
+        ]);
+
+        return redirect()->route('chat.index', ['with' => $message->recipient_id])
+            ->with('success', 'Pesan berhasil diedit.');
+    }
+
+    public function destroy(Request $request, ChatMessage $message): RedirectResponse
+    {
+        abort_unless((int) $message->sender_id === (int) $request->user()->id, 403);
+
+        $recipientId = $message->recipient_id;
+        $message->delete();
+
+        return redirect()->route('chat.index', ['with' => $recipientId])
+            ->with('success', 'Pesan berhasil dihapus.');
     }
 }
