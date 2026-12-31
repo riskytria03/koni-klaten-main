@@ -23,6 +23,7 @@ use App\Http\Controllers\Cabor\CaborPanelController;
 use App\Http\Controllers\Cabor\IzinLatihanController as CaborIzinLatihanController;
 use App\Http\Controllers\Cabor\PengurusController;
 use App\Http\Controllers\Cabor\PrestasiController as CaborPrestasiController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DocumentArchiveController;
 use App\Http\Controllers\InformasiBerandaController;
 use App\Http\Controllers\Inventory\InventoryCategoryController;
@@ -235,6 +236,15 @@ Route::middleware('auth')->group(function () {
         ->name('dashboard.pelatih');
 
 });
+
+Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni|admin_cabor|pengurus'])
+    ->prefix('chat')
+    ->name('chat.')
+    ->group(function () {
+        Route::get('/', [ChatController::class, 'index'])->name('index');
+        Route::post('/', [ChatController::class, 'store'])->name('store');
+        Route::get('/{message}/lampiran', [ChatController::class, 'download'])->whereNumber('message')->name('download');
+    });
 
 Route::middleware(['auth', 'role:admin_koni|staff_koni|ketua_koni|sekretaris_koni'])
     ->prefix('admin')

@@ -11,6 +11,7 @@
         <p class="mt-2 max-w-2xl text-sm leading-6 text-white/80">
             Disposisi Staff KONI, komentar Admin Cabor, dan dokumen balasan tercatat berdasarkan surat terkait.
         </p>
+        <a href="{{ route('chat.index') }}" class="mt-4 inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-gray-900 hover:bg-gray-100">Buka Chat Pribadi</a>
     </section>
 
     @if(session('success'))
