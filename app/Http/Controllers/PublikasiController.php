@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Publikasi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -63,7 +65,7 @@ class PublikasiController extends Controller
     public function create(Request $request): View
     {
         return view('publikasi.create', $this->viewData($request) + [
-            'publikasi' => new Publikasi(),
+            'publikasi' => new Publikasi,
         ]);
     }
 
@@ -93,7 +95,17 @@ class PublikasiController extends Controller
 
     public function show(Request $request, Publikasi $publikasi): View
     {
-        return view('publikasi.show', $this->viewData($request) + compact('publikasi'));
+        $publikasi->load(['creator', 'publisher']);
+        $verificationHistory = $publikasi->jenis === Publikasi::JENIS_BERITA
+            ? AuditLog::query()
+                ->where('subject_type', Publikasi::class)
+                ->where('subject_id', $publikasi->id)
+                ->where('event', 'published')
+                ->orderByDesc('id')
+                ->get(['id', 'actor_name', 'actor_role', 'created_at'])
+            : collect();
+
+        return view('publikasi.show', $this->viewData($request) + compact('publikasi', 'verificationHistory'));
     }
 
     public function edit(Request $request, Publikasi $publikasi): View
@@ -119,7 +131,7 @@ class PublikasiController extends Controller
             $validated['media_original_name'] = $media->getClientOriginalName();
         }
 
-        if ($publikasi->jenis !== $validated['jenis'] && !($media instanceof UploadedFile)) {
+        if ($publikasi->jenis !== $validated['jenis'] && ! ($media instanceof UploadedFile)) {
             $this->deleteFile($publikasi->media_path);
             $validated['media_path'] = null;
             $validated['media_original_name'] = null;
@@ -152,15 +164,20 @@ class PublikasiController extends Controller
 
     public function publish(Request $request, Publikasi $publikasi): RedirectResponse
     {
-        abort_if($publikasi->jenis === Publikasi::JENIS_BERITA && blank($publikasi->konten), 422, 'Berita harus memiliki isi sebelum dipublikasikan.');
-        abort_if(in_array($publikasi->jenis, [Publikasi::JENIS_FOTO, Publikasi::JENIS_VIDEO], true) && blank($publikasi->media_path), 422, 'Dokumentasi harus memiliki file media sebelum dipublikasikan.');
+        DB::transaction(function () use ($request, $publikasi): void {
+            $publikasi = Publikasi::query()->lockForUpdate()->findOrFail($publikasi->id);
 
-        $publikasi->update([
-            'status' => Publikasi::STATUS_PUBLISHED,
-            'published_at' => now(),
-            'published_by' => $request->user()->id,
-            'updated_by' => $request->user()->id,
-        ]);
+            abort_if($publikasi->jenis === Publikasi::JENIS_BERITA && $publikasi->status === Publikasi::STATUS_PUBLISHED, 409, 'Berita ini sudah dipublikasikan.');
+            abort_if($publikasi->jenis === Publikasi::JENIS_BERITA && blank($publikasi->konten), 422, 'Berita harus memiliki isi sebelum dipublikasikan.');
+            abort_if(in_array($publikasi->jenis, [Publikasi::JENIS_FOTO, Publikasi::JENIS_VIDEO], true) && blank($publikasi->media_path), 422, 'Dokumentasi harus memiliki file media sebelum dipublikasikan.');
+
+            $publikasi->update([
+                'status' => Publikasi::STATUS_PUBLISHED,
+                'published_at' => now(),
+                'published_by' => $request->user()->id,
+                'updated_by' => $request->user()->id,
+            ]);
+        });
 
         return redirect()
             ->route($this->routePrefix($request).'.publikasi.show', $publikasi)

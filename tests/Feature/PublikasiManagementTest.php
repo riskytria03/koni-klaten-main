@@ -68,6 +68,114 @@ class PublikasiManagementTest extends TestCase
             ->assertSee('KONI Klaten Gelar Pembinaan Atlet');
     }
 
+    public function test_admin_staff_and_ketua_can_publish_news_and_record_the_verifier(): void
+    {
+        foreach (['admin_koni' => 'admin', 'staff_koni' => 'staff', 'ketua_koni' => 'admin'] as $role => $prefix) {
+            $user = $this->userWithRole($role);
+            $item = Publikasi::create([
+                'judul' => 'Berita '.$role,
+                'slug' => 'berita-'.$role,
+                'jenis' => Publikasi::JENIS_BERITA,
+                'konten' => 'Isi berita.',
+                'status' => Publikasi::STATUS_DRAFT,
+            ]);
+
+            $this->actingAs($user)
+                ->post(route($prefix.'.publikasi.publish', $item))
+                ->assertRedirect(route($prefix.'.publikasi.show', $item));
+
+            $this->assertDatabaseHas('publikasis', [
+                'id' => $item->id,
+                'status' => Publikasi::STATUS_PUBLISHED,
+                'published_by' => $user->id,
+            ]);
+            $this->assertDatabaseHas('audit_logs', [
+                'subject_type' => Publikasi::class,
+                'subject_id' => $item->id,
+                'event' => 'published',
+                'actor_id' => $user->id,
+                'actor_name' => $user->name,
+            ]);
+            $this->get(route($prefix.'.publikasi.index'))->assertOk()->assertSeeText('Diterbitkan oleh '.$user->name);
+            $this->get(route($prefix.'.publikasi.show', $item))->assertOk()->assertSeeText('Riwayat verifikasi dan publikasi')->assertSeeText($user->name);
+        }
+    }
+
+    public function test_news_publication_history_is_internal_and_preserves_deleted_verifier_name(): void
+    {
+        $staff = $this->userWithRole('staff_koni');
+        $admin = $this->userWithRole('admin_koni');
+        $item = Publikasi::create([
+            'judul' => 'Berita Riwayat',
+            'slug' => 'berita-riwayat',
+            'jenis' => Publikasi::JENIS_BERITA,
+            'konten' => 'Isi berita.',
+            'status' => Publikasi::STATUS_DRAFT,
+        ]);
+
+        $this->actingAs($staff)->post(route('staff.publikasi.publish', $item))->assertRedirect();
+        $staffName = $staff->name;
+        $this->actingAs($admin);
+        $staff->delete();
+
+        $this->get(route('admin.publikasi.show', $item))
+            ->assertOk()
+            ->assertSeeText('Tidak tersedia')
+            ->assertSeeText($staffName);
+
+        $this->get(route('public.berita.show', $item->slug))
+            ->assertOk()
+            ->assertDontSeeText($staffName)
+            ->assertDontSeeText('Riwayat verifikasi dan publikasi');
+    }
+
+    public function test_already_published_news_cannot_have_its_verifier_overwritten(): void
+    {
+        $staff = $this->userWithRole('staff_koni');
+        $admin = $this->userWithRole('admin_koni');
+        $item = Publikasi::create([
+            'judul' => 'Berita Terbit',
+            'slug' => 'berita-terbit',
+            'jenis' => Publikasi::JENIS_BERITA,
+            'konten' => 'Isi berita.',
+            'status' => Publikasi::STATUS_DRAFT,
+        ]);
+
+        $this->actingAs($staff)->post(route('staff.publikasi.publish', $item))->assertRedirect();
+        $originalPublishedAt = $item->fresh()->published_at;
+
+        $this->actingAs($admin)->post(route('admin.publikasi.publish', $item))->assertConflict();
+
+        $this->assertDatabaseHas('publikasis', [
+            'id' => $item->id,
+            'published_by' => $staff->id,
+            'published_at' => $originalPublishedAt,
+        ]);
+    }
+
+    public function test_other_roles_cannot_publish_news(): void
+    {
+        $item = Publikasi::create([
+            'judul' => 'Berita Terbatas',
+            'slug' => 'berita-terbatas',
+            'jenis' => Publikasi::JENIS_BERITA,
+            'konten' => 'Isi berita.',
+            'status' => Publikasi::STATUS_DRAFT,
+        ]);
+
+        foreach (['sekretaris_koni', 'admin_cabor', 'atlet', 'pelatih', 'atlet_pelatih'] as $role) {
+            $user = $this->userWithRole($role);
+            $this->actingAs($user)->post(route('admin.publikasi.publish', $item))->assertForbidden();
+            $this->actingAs($user)->post(route('staff.publikasi.publish', $item))->assertForbidden();
+        }
+
+        $this->assertDatabaseHas('publikasis', [
+            'id' => $item->id,
+            'status' => Publikasi::STATUS_DRAFT,
+            'published_by' => null,
+        ]);
+    }
+
     public function test_admin_koni_can_upload_and_publish_photo_documentation(): void
     {
         $admin = $this->userWithRole('admin_koni');
