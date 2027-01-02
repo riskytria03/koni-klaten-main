@@ -135,6 +135,7 @@ class PublicPortalTest extends TestCase
         $this->get(route('public.home'))
             ->assertOk()
             ->assertSee('src="'.asset('storage/agenda/kejuaraan.jpg').'"', false)
+            ->assertSee('h-40 w-full object-contain', false)
             ->assertSee('href="'.route('public.agenda.show', $agenda->slug).'"', false)
             ->assertSee('src="'.route('public.publikasi.media', $publikasi->slug).'"', false)
             ->assertSee('href="'.route('public.berita.show', $publikasi->slug).'"', false)
@@ -142,6 +143,7 @@ class PublicPortalTest extends TestCase
 
         $this->get(route('public.struktur.index'))
             ->assertOk()
+            ->assertSee('h-44 overflow-hidden bg-slate-100', false)
             ->assertSee('href="'.asset('storage/pengurus/ketua.jpg').'" target="_blank" rel="noopener noreferrer"', false);
     }
 
@@ -167,10 +169,12 @@ class PublicPortalTest extends TestCase
 
         $this->get(route('public.agenda.show', $agenda->slug))
             ->assertOk()
+            ->assertSee('max-h-[420px] w-full object-contain', false)
             ->assertSee('href="'.asset('storage/agenda/kejuaraan-detail.jpg').'" target="_blank" rel="noopener noreferrer"', false);
 
         $this->get(route('public.berita.show', $publikasi->slug))
             ->assertOk()
+            ->assertSee('max-h-[420px] w-full object-contain', false)
             ->assertSee('href="'.route('public.publikasi.media', $publikasi->slug).'" target="_blank" rel="noopener noreferrer"', false);
     }
 

@@ -18,7 +18,7 @@
         @php($article = $copy['article'])
         <section class="website-managed-section website-section-surface mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8" style="order: {{ $article['order'] ?? 20 }}">
             @include('public.partials.managed-heading', ['sectionKey' => 'article', 'wrapperClass' => 'mb-6'])
-            @if($publikasi->media_path)<a href="{{ route('public.publikasi.media', $publikasi->slug) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $publikasi->judul }} ukuran penuh" class="block overflow-hidden rounded-2xl border border-slate-200"><img src="{{ route('public.publikasi.media', $publikasi->slug) }}" alt="{{ $publikasi->judul }}" class="max-h-[560px] w-full object-contain"></a>@endif
+            @if($publikasi->media_path)<a href="{{ route('public.publikasi.media', $publikasi->slug) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $publikasi->judul }} ukuran penuh" class="block overflow-hidden rounded-2xl border border-slate-200"><img src="{{ route('public.publikasi.media', $publikasi->slug) }}" alt="{{ $publikasi->judul }}" class="max-h-[420px] w-full object-contain"></a>@endif
             <div class="prose prose-slate mt-8 max-w-none whitespace-pre-line leading-8">{{ $publikasi->konten }}</div>
         </section>
     @endif

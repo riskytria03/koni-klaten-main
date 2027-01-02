@@ -19,7 +19,7 @@
         @php($details = $copy['details'])
         <section class="website-managed-section website-section-surface mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8" style="order: {{ $details['order'] ?? 20 }}">
             @include('public.partials.managed-heading', ['sectionKey' => 'details', 'wrapperClass' => 'mb-6'])
-            @if($agenda->poster_path)<a href="{{ asset('storage/'.$agenda->poster_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat poster {{ $agenda->judul }} ukuran penuh" class="block overflow-hidden rounded-2xl border border-slate-200"><img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="max-h-[560px] w-full object-contain"></a>@endif
+            @if($agenda->poster_path)<a href="{{ asset('storage/'.$agenda->poster_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat poster {{ $agenda->judul }} ukuran penuh" class="block overflow-hidden rounded-2xl border border-slate-200"><img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="max-h-[420px] w-full object-contain"></a>@endif
             <div class="prose prose-slate mt-8 max-w-none whitespace-pre-line leading-8">{{ $agenda->deskripsi ?: 'Informasi kegiatan KONI Kabupaten Klaten.' }}</div>
         </section>
     @endif

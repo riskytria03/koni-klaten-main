@@ -169,12 +169,12 @@
             @forelse($pengurusKoni as $pengurus)
                 <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                     @if($pengurus->foto_path)
-                        <a href="{{ asset('storage/'.$pengurus->foto_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $pengurus->nama_lengkap }} ukuran penuh" class="group relative block h-52 overflow-hidden bg-slate-100">
-                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                        <a href="{{ asset('storage/'.$pengurus->foto_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $pengurus->nama_lengkap }} ukuran penuh" class="group relative block h-40 overflow-hidden bg-slate-100">
+                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-contain">
                             <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-8 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">Lihat foto ukuran penuh</span>
                         </a>
                     @else
-                        <div class="flex h-52 items-center justify-center bg-red-50 text-5xl font-black text-[#D71920]">{{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}</div>
+                        <div class="flex h-40 items-center justify-center bg-red-50 text-5xl font-black text-[#D71920]">{{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}</div>
                     @endif
                     <div class="p-5">
                         <h3 class="truncate font-bold text-slate-900">{{ $pengurus->nama_lengkap }}</h3>
@@ -297,11 +297,11 @@
             <div class="grid gap-4 md:grid-cols-3">
                 @forelse($upcomingAgendas as $agenda)
                     <a href="{{ route('public.agenda.show', $agenda->slug) }}" class="group overflow-hidden rounded-2xl border border-slate-200 bg-[#FAFAFB] shadow-sm transition hover:-translate-y-1 hover:border-red-200 hover:bg-white hover:shadow-lg">
-                        <div class="h-48 overflow-hidden bg-gradient-to-br from-[#17191F] to-[#6B1B22]">
+                        <div class="overflow-hidden bg-slate-100">
                             @if($agenda->poster_path)
-                                <img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                                <img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="h-40 w-full object-contain">
                             @else
-                                <div class="flex h-full items-center justify-center text-5xl font-black text-white">K</div>
+                                <div class="flex h-40 items-center justify-center bg-gradient-to-br from-[#17191F] to-[#6B1B22] text-5xl font-black text-white">K</div>
                             @endif
                         </div>
                         <div class="p-5">
@@ -329,7 +329,7 @@
         <div class="grid gap-5 md:grid-cols-3">
             @forelse($latestBerita as $item)
                 <a href="{{ route('public.berita.show', $item->slug) }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-red-200 hover:shadow-lg">
-                    @if($item->media_path)<img src="{{ route('public.publikasi.media', $item->slug) }}" alt="{{ $item->judul }}" class="h-44 w-full object-cover">@else<div class="flex h-44 items-center justify-center bg-gradient-to-br from-[#17191F] to-[#6B1B22] text-4xl font-black text-white">K</div>@endif
+                    @if($item->media_path)<img src="{{ route('public.publikasi.media', $item->slug) }}" alt="{{ $item->judul }}" class="h-40 w-full bg-slate-100 object-contain">@else<div class="flex h-40 items-center justify-center bg-gradient-to-br from-[#17191F] to-[#6B1B22] text-4xl font-black text-white">K</div>@endif
                     <div class="p-5"><p class="website-page-accent text-xs font-bold">{{ $item->kategori ?: 'Berita' }} · {{ $item->published_at?->translatedFormat('d M Y') }}</p><h3 class="mt-2 text-lg font-black text-slate-900">{{ $item->judul }}</h3><p class="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{{ $item->ringkasan ?: \Illuminate\Support\Str::limit(strip_tags($item->konten), 110) }}</p></div>
                 </a>
             @empty

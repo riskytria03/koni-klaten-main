@@ -23,12 +23,12 @@
             @forelse($penguruses as $pengurus)
                 <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                     @if($pengurus->foto_path)
-                        <a href="{{ asset('storage/'.$pengurus->foto_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $pengurus->nama_lengkap }} ukuran penuh" class="group relative block h-56 overflow-hidden bg-slate-100">
-                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                        <a href="{{ asset('storage/'.$pengurus->foto_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $pengurus->nama_lengkap }} ukuran penuh" class="group relative block h-44 overflow-hidden bg-slate-100">
+                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-contain">
                             <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-8 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">Lihat foto ukuran penuh</span>
                         </a>
                     @else
-                        <div class="flex h-56 items-center justify-center bg-red-50 text-5xl font-black text-[#D71920]">{{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}</div>
+                        <div class="flex h-44 items-center justify-center bg-red-50 text-5xl font-black text-[#D71920]">{{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}</div>
                     @endif
                     <div class="p-5">
                         <h2 class="font-black text-slate-900">{{ $pengurus->nama_lengkap }}</h2>
