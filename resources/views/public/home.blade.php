@@ -299,7 +299,7 @@
                     <a href="{{ route('public.agenda.show', $agenda->slug) }}" class="group overflow-hidden rounded-2xl border border-slate-200 bg-[#FAFAFB] shadow-sm transition hover:-translate-y-1 hover:border-red-200 hover:bg-white hover:shadow-lg">
                         <div class="overflow-hidden bg-slate-100">
                             @if($agenda->poster_path)
-                                <img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="h-40 w-full object-contain">
+                                <img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="mx-auto h-auto max-h-48 w-auto max-w-full">
                             @else
                                 <div class="flex h-40 items-center justify-center bg-gradient-to-br from-[#17191F] to-[#6B1B22] text-5xl font-black text-white">K</div>
                             @endif
@@ -329,7 +329,7 @@
         <div class="grid gap-5 md:grid-cols-3">
             @forelse($latestBerita as $item)
                 <a href="{{ route('public.berita.show', $item->slug) }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-red-200 hover:shadow-lg">
-                    @if($item->media_path)<img src="{{ route('public.publikasi.media', $item->slug) }}" alt="{{ $item->judul }}" class="h-40 w-full bg-slate-100 object-contain">@else<div class="flex h-40 items-center justify-center bg-gradient-to-br from-[#17191F] to-[#6B1B22] text-4xl font-black text-white">K</div>@endif
+                    @if($item->media_path)<div class="bg-slate-100"><img src="{{ route('public.publikasi.media', $item->slug) }}" alt="{{ $item->judul }}" class="mx-auto h-auto max-h-48 w-auto max-w-full"></div>@else<div class="flex h-40 items-center justify-center bg-gradient-to-br from-[#17191F] to-[#6B1B22] text-4xl font-black text-white">K</div>@endif
                     <div class="p-5"><p class="website-page-accent text-xs font-bold">{{ $item->kategori ?: 'Berita' }} · {{ $item->published_at?->translatedFormat('d M Y') }}</p><h3 class="mt-2 text-lg font-black text-slate-900">{{ $item->judul }}</h3><p class="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{{ $item->ringkasan ?: \Illuminate\Support\Str::limit(strip_tags($item->konten), 110) }}</p></div>
                 </a>
             @empty
