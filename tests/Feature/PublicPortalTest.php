@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Agenda;
 use App\Models\Atlet;
 use App\Models\CabangOlahraga;
 use App\Models\Pelatih;
 use App\Models\Pengurus;
 use App\Models\ProfilKoni;
+use App\Models\Publikasi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -102,6 +104,74 @@ class PublicPortalTest extends TestCase
             ->assertSee('Pengurus Kabupaten')
             ->assertSee(route('public.atlet.index'), false)
             ->assertSee('Atlet aktif');
+    }
+
+    public function test_homepage_shows_clickable_news_agenda_and_management_photos(): void
+    {
+        $agenda = Agenda::create([
+            'judul' => 'Kejuaraan Beranda',
+            'slug' => 'kejuaraan-beranda',
+            'jenis' => 'kejuaraan',
+            'tanggal_mulai' => now()->addDay()->toDateString(),
+            'poster_path' => 'agenda/kejuaraan.jpg',
+            'status' => Agenda::STATUS_PUBLISHED,
+        ]);
+        $publikasi = Publikasi::create([
+            'judul' => 'Berita Kejuaraan Beranda',
+            'slug' => 'berita-kejuaraan-beranda',
+            'jenis' => Publikasi::JENIS_BERITA,
+            'konten' => 'Berita kejuaraan KONI Klaten.',
+            'media_path' => 'publikasi/berita-kejuaraan.jpg',
+            'status' => Publikasi::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+        Pengurus::create([
+            'nama_lengkap' => 'Ketua Beranda',
+            'jabatan' => 'Ketua Umum',
+            'foto_path' => 'pengurus/ketua.jpg',
+            'status' => 'aktif',
+        ]);
+
+        $this->get(route('public.home'))
+            ->assertOk()
+            ->assertSee('src="'.asset('storage/agenda/kejuaraan.jpg').'"', false)
+            ->assertSee('href="'.route('public.agenda.show', $agenda->slug).'"', false)
+            ->assertSee('src="'.route('public.publikasi.media', $publikasi->slug).'"', false)
+            ->assertSee('href="'.route('public.berita.show', $publikasi->slug).'"', false)
+            ->assertSee('href="'.asset('storage/pengurus/ketua.jpg').'" target="_blank" rel="noopener noreferrer"', false);
+
+        $this->get(route('public.struktur.index'))
+            ->assertOk()
+            ->assertSee('href="'.asset('storage/pengurus/ketua.jpg').'" target="_blank" rel="noopener noreferrer"', false);
+    }
+
+    public function test_public_news_and_agenda_details_link_photos_to_full_size_images(): void
+    {
+        $agenda = Agenda::create([
+            'judul' => 'Kejuaraan Detail',
+            'slug' => 'kejuaraan-detail',
+            'jenis' => 'kejuaraan',
+            'tanggal_mulai' => now()->addDay()->toDateString(),
+            'poster_path' => 'agenda/kejuaraan-detail.jpg',
+            'status' => Agenda::STATUS_PUBLISHED,
+        ]);
+        $publikasi = Publikasi::create([
+            'judul' => 'Berita Kejuaraan Detail',
+            'slug' => 'berita-kejuaraan-detail',
+            'jenis' => Publikasi::JENIS_BERITA,
+            'konten' => 'Berita kejuaraan KONI Klaten.',
+            'media_path' => 'publikasi/berita-kejuaraan-detail.jpg',
+            'status' => Publikasi::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+
+        $this->get(route('public.agenda.show', $agenda->slug))
+            ->assertOk()
+            ->assertSee('href="'.asset('storage/agenda/kejuaraan-detail.jpg').'" target="_blank" rel="noopener noreferrer"', false);
+
+        $this->get(route('public.berita.show', $publikasi->slug))
+            ->assertOk()
+            ->assertSee('href="'.route('public.publikasi.media', $publikasi->slug).'" target="_blank" rel="noopener noreferrer"', false);
     }
 
     public function test_public_cabor_search_ignores_array_query_values_safely(): void

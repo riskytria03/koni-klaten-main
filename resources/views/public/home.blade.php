@@ -167,17 +167,20 @@
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             @forelse($pengurusKoni as $pengurus)
-                <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <div class="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-red-50 text-2xl font-black text-[#D71920]">
-                        @if($pengurus->foto_path)
-                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-cover">
-                        @else
-                            {{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}
-                        @endif
+                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+                    @if($pengurus->foto_path)
+                        <a href="{{ asset('storage/'.$pengurus->foto_path) }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat foto {{ $pengurus->nama_lengkap }} ukuran penuh" class="group relative block h-52 overflow-hidden bg-slate-100">
+                            <img src="{{ asset('storage/'.$pengurus->foto_path) }}" alt="Foto {{ $pengurus->nama_lengkap }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                            <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-8 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">Lihat foto ukuran penuh</span>
+                        </a>
+                    @else
+                        <div class="flex h-52 items-center justify-center bg-red-50 text-5xl font-black text-[#D71920]">{{ strtoupper(substr($pengurus->nama_lengkap, 0, 1)) }}</div>
+                    @endif
+                    <div class="p-5">
+                        <h3 class="truncate font-bold text-slate-900">{{ $pengurus->nama_lengkap }}</h3>
+                        <p class="website-page-accent mt-1 text-sm font-semibold">{{ $pengurus->jabatan }}</p>
+                        @if($pengurus->bidang)<p class="mt-1 text-xs text-slate-500">{{ $pengurus->bidang }}</p>@endif
                     </div>
-                    <h3 class="mt-4 truncate font-bold text-slate-900">{{ $pengurus->nama_lengkap }}</h3>
-                    <p class="website-page-accent mt-1 text-sm font-semibold">{{ $pengurus->jabatan }}</p>
-                    @if($pengurus->bidang)<p class="mt-1 text-xs text-slate-500">{{ $pengurus->bidang }}</p>@endif
                 </article>
             @empty
                 <div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-500">Data pengurus KONI belum tersedia.</div>
@@ -293,11 +296,20 @@
             </div>
             <div class="grid gap-4 md:grid-cols-3">
                 @forelse($upcomingAgendas as $agenda)
-                    <a href="{{ route('public.agenda.show', $agenda->slug) }}" class="rounded-2xl border border-slate-200 bg-[#FAFAFB] p-6 shadow-sm transition hover:-translate-y-1 hover:border-red-200 hover:bg-white hover:shadow-lg">
-                        <div class="flex items-center justify-between gap-3"><span class="rounded-full bg-red-50 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-[#D71920]">{{ $agenda->jenis }}</span><span class="text-xs font-bold text-slate-500">{{ $agenda->tanggal_mulai?->translatedFormat('d M Y') }}</span></div>
-                        <h3 class="mt-4 text-lg font-black text-slate-900">{{ $agenda->judul }}</h3>
-                        <p class="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{{ $agenda->deskripsi ?: 'Informasi kegiatan KONI Kabupaten Klaten.' }}</p>
-                        <p class="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">{{ $agenda->cabangOlahraga?->nama ?? 'Kegiatan KONI' }} @if($agenda->lokasi) · {{ $agenda->lokasi }} @endif</p>
+                    <a href="{{ route('public.agenda.show', $agenda->slug) }}" class="group overflow-hidden rounded-2xl border border-slate-200 bg-[#FAFAFB] shadow-sm transition hover:-translate-y-1 hover:border-red-200 hover:bg-white hover:shadow-lg">
+                        <div class="h-48 overflow-hidden bg-gradient-to-br from-[#17191F] to-[#6B1B22]">
+                            @if($agenda->poster_path)
+                                <img src="{{ asset('storage/'.$agenda->poster_path) }}" alt="Poster {{ $agenda->judul }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                            @else
+                                <div class="flex h-full items-center justify-center text-5xl font-black text-white">K</div>
+                            @endif
+                        </div>
+                        <div class="p-5">
+                            <div class="flex items-center justify-between gap-3"><span class="rounded-full bg-red-50 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-[#D71920]">{{ $agenda->jenis }}</span><span class="text-xs font-bold text-slate-500">{{ $agenda->tanggal_mulai?->translatedFormat('d M Y') }}</span></div>
+                            <h3 class="mt-4 text-lg font-black text-slate-900 group-hover:text-[#D71920]">{{ $agenda->judul }}</h3>
+                            <p class="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{{ $agenda->deskripsi ?: 'Informasi kegiatan KONI Kabupaten Klaten.' }}</p>
+                            <p class="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">{{ $agenda->cabangOlahraga?->nama ?? 'Kegiatan KONI' }} @if($agenda->lokasi) · {{ $agenda->lokasi }} @endif</p>
+                        </div>
                     </a>
                 @empty
                     <div class="col-span-full rounded-2xl border border-dashed border-slate-300 px-6 py-10 text-center text-sm text-slate-500">Belum ada agenda mendatang yang dipublikasikan.</div>
