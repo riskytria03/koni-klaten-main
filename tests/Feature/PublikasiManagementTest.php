@@ -270,6 +270,34 @@ class PublikasiManagementTest extends TestCase
         }
     }
 
+    public function test_publication_menu_groups_agenda_and_news_for_admin_ketua_and_staff(): void
+    {
+        foreach (['admin_koni' => 'admin', 'ketua_koni' => 'admin', 'staff_koni' => 'staff'] as $role => $prefix) {
+            $user = $this->userWithRole($role);
+
+            foreach (['agenda', 'publikasi'] as $activeModule) {
+                $response = $this->actingAs($user)->get(route($prefix.'.'.$activeModule.'.index'))->assertOk();
+                $document = new \DOMDocument;
+                $previousLibxmlErrors = libxml_use_internal_errors(true);
+                $loaded = $document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+                libxml_clear_errors();
+                libxml_use_internal_errors($previousLibxmlErrors);
+                $this->assertTrue($loaded);
+
+                $xpath = new \DOMXPath($document);
+                $menu = '//nav//details[./summary[normalize-space(.)="Publikasi"]]';
+                $agendaUrl = route($prefix.'.agenda.index');
+                $newsUrl = route($prefix.'.publikasi.index');
+
+                $this->assertSame(2, $xpath->query($menu.'[@open]')->length);
+                $this->assertSame(2, $xpath->query($menu.'//a[@href="'.$agendaUrl.'"]')->length);
+                $this->assertSame(2, $xpath->query($menu.'//a[@href="'.$newsUrl.'"]')->length);
+                $this->assertSame(2, $xpath->query('//nav//a[@href="'.$agendaUrl.'"]')->length);
+                $this->assertSame(2, $xpath->query('//nav//a[@href="'.$newsUrl.'"]')->length);
+            }
+        }
+    }
+
     public function test_news_requires_body_and_photo_requires_an_image(): void
     {
         $staff = $this->userWithRole('staff_koni');

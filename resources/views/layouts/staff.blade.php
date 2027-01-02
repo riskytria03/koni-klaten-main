@@ -96,11 +96,16 @@
 
             @endforeach
 
-            <a href="{{ route('staff.agenda.index') }}"
-               class="block rounded-xl px-4 py-3 text-sm font-semibold
-               {{ request()->routeIs('staff.agenda.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">
-                Agenda & Kejuaraan
-            </a>
+            <details class="group rounded-xl" {{ request()->routeIs('staff.agenda.*', 'staff.publikasi.*') ? 'open' : '' }}>
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold {{ request()->routeIs('staff.agenda.*', 'staff.publikasi.*') ? 'bg-white/10 text-white' : 'text-gray-300 hover:bg-white/10 hover:text-white' }}">
+                    <span>Publikasi</span>
+                    <svg class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.09 1.032l-4.25 4.3a.75.75 0 01-1.07 0l-4.25-4.3a.75.75 0 01.02-1.052z" clip-rule="evenodd"/></svg>
+                </summary>
+                <div class="ml-3 mt-1 space-y-1 border-l border-white/15 py-1 pl-3">
+                    <a href="{{ route('staff.agenda.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium {{ request()->routeIs('staff.agenda.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">Agenda & Kejuaraan</a>
+                    <a href="{{ route('staff.publikasi.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium {{ request()->routeIs('staff.publikasi.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">Berita & Dokumentasi</a>
+                </div>
+            </details>
 
             <a href="{{ route('staff.informasi-beranda.index') }}"
                class="block rounded-xl px-4 py-3 text-sm font-semibold
@@ -120,12 +125,6 @@
                class="block rounded-xl px-4 py-3 text-sm font-semibold
                {{ request()->routeIs('staff.templates.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">
                 Template Surat
-            </a>
-
-            <a href="{{ route('staff.publikasi.index') }}"
-               class="block rounded-xl px-4 py-3 text-sm font-semibold
-               {{ request()->routeIs('staff.publikasi.*') ? 'bg-[#E60012] text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white' }}">
-                Dokumentasi & Publikasi
             </a>
 
         </nav>
@@ -164,7 +163,7 @@
                         ☰
                     </summary>
 
-                    <nav class="absolute left-0 top-full z-50 mt-3 flex w-60 flex-col gap-3 rounded-xl bg-[#171717] p-4 text-sm font-medium text-white shadow-xl">
+                    <nav class="absolute left-0 top-full z-50 mt-3 flex max-h-[75vh] w-60 flex-col gap-3 overflow-y-auto rounded-xl bg-[#171717] p-4 text-sm font-medium text-white shadow-xl">
 
                         <a href="{{ route('dashboard.staff-koni') }}">
                             Dashboard
@@ -194,14 +193,16 @@
                         <a href="{{ route('staff.pengurus.index') }}">
                             Struktur Organisasi
                         </a>
-                        <a href="{{ route('staff.agenda.index') }}">
-                            Agenda & Kejuaraan
-                        </a>
+                        <details {{ request()->routeIs('staff.agenda.*', 'staff.publikasi.*') ? 'open' : '' }}>
+                            <summary class="cursor-pointer font-semibold">Publikasi</summary>
+                            <div class="ml-3 mt-3 grid gap-3 border-l border-white/15 pl-3">
+                                <a href="{{ route('staff.agenda.index') }}">Agenda & Kejuaraan</a>
+                                <a href="{{ route('staff.publikasi.index') }}">Berita & Dokumentasi</a>
+                            </div>
+                        </details>
                         <a href="{{ route('staff.informasi-beranda.index') }}">Jadwal & Peminjaman Tempat</a>
                         <a href="{{ route('staff.surat.index') }}">Persuratan</a>
                         <a href="{{ route('staff.templates.index') }}">Template Surat</a>
-                        <a href="{{ route('staff.publikasi.index') }}">Dokumentasi & Publikasi</a>
-
                     </nav>
 
                 </details>

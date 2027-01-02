@@ -24,7 +24,6 @@
         [
             'label' => 'Operasional',
             'items' => [
-                ['label' => 'Agenda & Kejuaraan', 'route' => 'admin.agenda.index', 'active' => 'admin.agenda.*'],
                 ['label' => 'Persuratan', 'route' => 'admin.persuratan.index', 'active' => 'admin.persuratan.*'],
                 ['label' => 'Arsip Dokumen', 'route' => 'arsip-dokumen.index', 'active' => 'arsip-dokumen.*'],
                 ['label' => 'Template Surat', 'route' => 'admin.templates.index', 'active' => 'admin.templates.*'],
@@ -37,7 +36,8 @@
         [
             'label' => 'Publikasi',
             'items' => [
-                ['label' => 'Publikasi & Berita', 'route' => 'admin.publikasi.index', 'active' => 'admin.publikasi.*'],
+                ['label' => 'Agenda & Kejuaraan', 'route' => 'admin.agenda.index', 'active' => 'admin.agenda.*'],
+                ['label' => 'Berita & Dokumentasi', 'route' => 'admin.publikasi.index', 'active' => 'admin.publikasi.*'],
             ],
         ],
     ];
